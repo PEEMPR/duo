@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
-import { Bell, Bot, Check, Heart, LogOut, Palette, PawPrint, RefreshCw, Smartphone, UserRound, Users } from "lucide-react";
+import { Bell, Bot, Check, Clock, Heart, LogOut, Palette, PawPrint, RefreshCw, Smartphone, UserRound, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import { changeEmailAction, updateBirthdayAction, logoutAction, regenerateInviteAction, setCharacterAction, updatePetSettingsAction, updateCoupleAction, updateNameAction, updateNotifyPrefsAction, updateThemeAction } from "@/app/actions";
 import { PushSetup } from "@/components/push-setup";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Select } from "@/components/ui/select";
 import type { EmailChangeError } from "@/lib/auth";
 import { CHARACTERS } from "@/lib/characters";
 import { users } from "@/lib/db/schema";
@@ -177,9 +177,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               </div>
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <Label htmlFor="reminderTime">เตือนเช็กอินเวลา</Label>
-                <NativeSelect id="reminderTime" name="reminderTime" defaultValue={me.reminderAt} className="w-28">
-                  {REMINDER_TIMES.map((t) => <option key={t} value={t}>{t}</option>)}
-                </NativeSelect>
+                <Select
+                  id="reminderTime"
+                  name="reminderTime"
+                  defaultValue={me.reminderAt}
+                  icon={<Clock />}
+                  className="w-32"
+                  options={REMINDER_TIMES.map((t) => ({ value: t, label: t }))}
+                />
                 <SubmitButton variant="secondary" size="sm" className="ml-auto">บันทึกการตั้งค่า</SubmitButton>
               </div>
             </form>

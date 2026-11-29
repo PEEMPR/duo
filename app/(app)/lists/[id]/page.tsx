@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Circle, Trash2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Circle, Trash2, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/submit-button";
 import { addItemAction, deleteItemAction, deleteListAction, toggleItemAction } from "@/app/actions";
 import { getCouple, getListWithItems, NotFoundError } from "@/lib/core";
@@ -39,10 +39,14 @@ export default async function ListPage({ params }: { params: Promise<{ id: strin
           <form action={addItemAction} className="flex flex-col gap-2 sm:flex-row">
             <input type="hidden" name="listId" value={list.id} />
             <Input name="text" placeholder="เพิ่มรายการ..." required className="flex-1" />
-            <NativeSelect name="assigneeId" defaultValue="" className="sm:w-36">
-              <option value="">ไม่ระบุคน</option>
-              {couple.members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-            </NativeSelect>
+            <Select
+              name="assigneeId"
+              defaultValue=""
+              aria-label="มอบหมายให้"
+              icon={<Users />}
+              className="sm:h-9 sm:w-40"
+              options={[{ value: "", label: "ไม่ระบุคน" }, ...couple.members.map((m) => ({ value: m.id, label: m.name }))]}
+            />
             <Input name="dueDate" type="date" className="sm:w-40" />
             <SubmitButton>เพิ่ม</SubmitButton>
           </form>

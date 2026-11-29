@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Select } from "@/components/ui/select";
 import { KIND_META } from "@/components/list-kinds";
 import { PageHeader } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
@@ -36,9 +36,12 @@ export default async function ListsPage() {
           <CardContent>
             <form action={createListAction} className="flex flex-col gap-3">
               <Input name="name" placeholder="ชื่อรายการใหม่" required />
-              <NativeSelect name="kind" defaultValue="todo">
-                {Object.entries(KIND_META).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-              </NativeSelect>
+              <Select
+                name="kind"
+                defaultValue="todo"
+                aria-label="ประเภทรายการ"
+                options={Object.entries(KIND_META).map(([k, { label, icon: Icon }]) => ({ value: k, label, icon: <Icon /> }))}
+              />
               <SubmitButton variant="secondary">สร้างรายการ</SubmitButton>
             </form>
           </CardContent>

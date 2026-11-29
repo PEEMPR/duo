@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Select } from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/page-header";
@@ -16,6 +16,9 @@ import { formatDateTh } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 const STATUS = { idea: "ไอเดีย", planning: "กำลังวางแผน", doing: "กำลังทำ", done: "สำเร็จแล้ว" } as const;
+// สีจุดสถานะ: ความสว่างอยู่ช่วงที่ตัดกับการ์ดได้ ≥ 3:1 ทั้งธีมสว่าง (#fff) และ midnight (#201d2c)
+const STATUS_DOT: Record<keyof typeof STATUS, string> = { idea: "#64748b", planning: "#3b82f6", doing: "#d97706", done: "#059669" };
+const STATUS_OPTIONS = (Object.keys(STATUS) as (keyof typeof STATUS)[]).map((k) => ({ value: k, label: STATUS[k], dot: STATUS_DOT[k] }));
 
 export default async function PlansPage() {
   const { actor } = await requireActor();
@@ -39,11 +42,9 @@ export default async function PlansPage() {
                     </CardDescription>
                   </div>
                   <div className="flex shrink-0 gap-1">
-                    <form action={planStatusAction} className="flex gap-1">
+                    <form action={planStatusAction} className="flex items-center gap-1">
                       <input type="hidden" name="id" value={p.id} />
-                      <NativeSelect name="status" defaultValue={p.status} className="h-8 w-32 text-xs">
-                        {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                      </NativeSelect>
+                      <Select name="status" defaultValue={p.status} size="compact" aria-label="สถานะแผน" options={STATUS_OPTIONS} className="w-36" />
                       <Button size="sm" variant="outline">เปลี่ยน</Button>
                     </form>
                     <form action={deletePlanAction}>

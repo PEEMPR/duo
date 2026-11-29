@@ -3,11 +3,16 @@
 import * as React from "react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Bell } from "lucide-react";
+import { Select, type SelectGroup, type SelectOption } from "@/components/ui/select";
 import {
+  DAY_PRESETS,
+  DAY_REMINDER_TIME,
+  HOUR_PRESETS,
   MAX_CUSTOM_DAYS,
   defaultRemindBefore,
   isAllDayEvent,
+  reminderFireAt,
   remindBeforeLabel,
   reminderOptions,
   type RemindBefore,
@@ -101,21 +106,51 @@ export function ReminderSelect({ tz, defaultDate }: { tz: string; defaultDate?: 
 
   const timed = hasDate && !isAllDayEvent(ev);
 
+  // จัดกลุ่มเพื่อแสดงผลเท่านั้น: ค่าที่เลือกได้ยังมาจาก `options` เหมือนเดิม
+  // ตัวเลือกสำเร็จรูปที่เลยเวลาแล้ว (ไม่อยู่ใน options) แสดงเป็น disabled ได้เฉพาะเมื่อรู้วัน/เวลาแล้ว
+  const groups: SelectGroup[] = React.useMemo(() => {
+    const avail = new Set(options.map((o) => o.value));
+    const item = (v: RemindBefore, label: string): SelectOption | null => {
+      if (avail.has(v)) return { value: v, label, triggerLabel: remindBeforeLabel(v) };
+      if (!hasDate || !now) return null;
+      const at = reminderFireAt(v, ev, tz);
+      if (at && at.getTime() <= now.getTime()) return { value: v, label, disabled: true, disabledReason: "เลยเวลาแล้ว" };
+      return null;
+    };
+    const dayOpts = DAY_PRESETS.map((d) => item(`d${d}` as RemindBefore, `${d} วันก่อน`)).filter((o): o is SelectOption => !!o);
+    const hourOpts = timed
+      ? HOUR_PRESETS.map((h) => item(`h${h}` as RemindBefore, remindBeforeLabel(`h${h}` as RemindBefore))).filter((o): o is SelectOption => !!o)
+      : [];
+    // ค่าใน options ที่ไม่ใช่ preset (กันไว้เผื่ออนาคต) ใส่ท้ายกลุ่มวัน
+    const presets = new Set<string>([...DAY_PRESETS.map((d) => `d${d}`), ...HOUR_PRESETS.map((h) => `h${h}`), "none"]);
+    for (const o of options) if (!presets.has(o.value)) dayOpts.push({ value: o.value, label: o.label });
+    const out: SelectGroup[] = [];
+    if (dayOpts.length) out.push({ label: `ตามวัน (${DAY_REMINDER_TIME})`, options: dayOpts });
+    if (hourOpts.length) out.push({ label: "ตามชั่วโมง", options: hourOpts });
+    out.push({
+      options: [
+        { value: "none", label: remindBeforeLabel("none") },
+        { value: CUSTOM, label: "กำหนดเอง…", description: `1–${MAX_CUSTOM_DAYS} วันก่อน เวลา ${DAY_REMINDER_TIME}` },
+      ],
+    });
+    return out;
+  }, [options, hasDate, now, timed, ev, tz]);
+
   return (
     <div ref={anchor} className="flex flex-col gap-2">
       <Label htmlFor="remindBeforeSelect">เตือนล่วงหน้า</Label>
       <input type="hidden" name="remindBefore" value={submit} />
-      <NativeSelect
+      <Select
         id="remindBeforeSelect"
+        label="เตือนล่วงหน้า"
+        icon={<Bell />}
+        options={groups}
         value={choice}
-        onChange={(e) => {
+        onValueChange={(v) => {
           setTouched(true);
-          setChoice(e.target.value);
+          setChoice(v);
         }}
-      >
-        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        <option value={CUSTOM}>กำหนดเอง…</option>
-      </NativeSelect>
+      />
       {choice === CUSTOM && (
         <div className="flex items-center gap-2 text-sm">
           <Input

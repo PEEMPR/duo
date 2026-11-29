@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Cake, CalendarHeart, CheckCircle2, Circle, Flame, HeartPulse, NotebookPen, Target } from "lucide-react";
+import { ArrowRight, CheckCircle2, Circle, Flame, HeartPulse, NotebookPen, Target } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,13 +9,20 @@ import { toggleItemAction } from "@/app/actions";
 import { getRoomState, getSummary } from "@/lib/core";
 import { RoomClient } from "@/components/pet/room-client";
 import { db, requireActor } from "@/lib/server";
-import { DEFAULT_TZ, daysBetween, formatDateTh, formatEventRange, formatTime, isoToLocalYmd } from "@/lib/time";
+import { DEFAULT_TZ, daysBetween, formatDateTh, todayIn } from "@/lib/time";
+import { listAgendaPage } from "@/lib/core/agenda";
+import { AgendaCard } from "@/components/agenda/agenda-card";
 
 export default async function Dashboard() {
   const { actor } = await requireActor();
   // ห้องของน้องอยู่บนสุดของหน้าภาพรวม (หน้าแรก) — ระบบน้องมีปัญหาก็ยังเปิดภาพรวมได้
-  const [s, room] = await Promise.all([getSummary(db(), actor), getRoomState(db(), actor).catch(() => null)]);
-  const tz = actor.tz;
+  const tz = actor.tz || DEFAULT_TZ;
+  const [s, room, agenda] = await Promise.all([
+    getSummary(db(), actor, { agenda: false }),
+    getRoomState(db(), actor).catch(() => null),
+    // หน้าแรกของ "กิจกรรมของเรา" (ตัวกรองเริ่มต้น = ตั้งแต่วันนี้) — พังก็ไม่ให้ทั้งหน้าล้ม (การ์ดจะโหลดเองฝั่ง client)
+    listAgendaPage(db(), actor, { from: todayIn(tz), order: "asc" }).catch(() => null),
+  ]);
   const together = s.couple.anniversary ? daysBetween(s.couple.anniversary, s.today) : null;
 
   return (
@@ -40,7 +47,7 @@ export default async function Dashboard() {
         )}
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2 [&>*]:min-w-0">
         <Card>
           <CardHeader>
             <CardTitle><HeartPulse className="size-4 text-primary" /> เช็กอินวันนี้</CardTitle>
@@ -69,54 +76,7 @@ export default async function Dashboard() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle><CalendarHeart className="size-4 text-primary" /> 7 วันข้างหน้า</CardTitle>
-            <Link href="/calendar" className="text-muted-foreground hover:text-foreground"><ArrowRight className="size-4" /></Link>
-          </CardHeader>
-          <CardContent>
-            {s.birthdays.length > 0 && (
-              <div className="mb-3 flex flex-col gap-1.5 border-b pb-3">
-              <p className="text-xs font-medium text-muted-foreground">🎂 วันเกิดที่กำลังมา (30 วัน)</p>
-              <ul className="flex flex-col gap-1">
-                {s.birthdays.map((b) => {
-                  const n = daysBetween(s.today, b.date);
-                  return (
-                    <li key={b.userId} className="flex items-center gap-2 rounded-lg bg-pink-100/60 px-3 py-2 text-sm dark:bg-pink-500/10">
-                      <Cake className="size-4 shrink-0 text-pink-600 dark:text-pink-300" role="img" aria-label="วันเกิด" />
-                      <span className="min-w-0 truncate">🎂 วันเกิด {b.name}{b.isMe ? " (ฉัน)" : ""} · {formatDateTh(b.date, { day: "numeric", month: "short" })}</span>
-                      <span className="ml-auto shrink-0 text-xs text-muted-foreground">{n <= 0 ? "วันนี้!" : `อีก ${n} วัน`}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-              </div>
-            )}
-            {s.upcomingEvents.length === 0 ? (
-              <Empty text="ยังไม่มีนัด ลองวางแผนเดตกันไหม?" href="/calendar" cta="เพิ่มนัด" />
-            ) : (
-              <ul className="flex flex-col divide-y">
-                {s.upcomingEvents.slice(0, 6).map((e) => {
-                  const startDay = isoToLocalYmd(e.startAt, tz);
-                  const ongoing = startDay < s.today;
-                  const multiDay = !!e.endAt && isoToLocalYmd(e.endAt, tz) !== startDay;
-                  return (
-                    <li key={e.id} className="flex items-center gap-3 py-2 text-sm">
-                      <div className="w-16 shrink-0 text-xs text-muted-foreground">
-                        {ongoing ? "กำลังอยู่" : formatDateTh(startDay, { weekday: "short", day: "numeric" })}
-                        <div>{ongoing ? "ในช่วงนัด" : e.allDay ? "ทั้งวัน" : formatTime(e.startAt, tz)}</div>
-                      </div>
-                      <div className="min-w-0">
-                        <p className="truncate font-medium">{e.title}</p>
-                        {multiDay && <p className="truncate text-xs text-muted-foreground">{formatEventRange(e, tz)}</p>}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+        <AgendaCard initial={agenda} today={s.today} tz={tz} />
 
         <Card>
           <CardHeader>

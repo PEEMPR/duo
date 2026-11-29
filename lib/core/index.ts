@@ -482,18 +482,20 @@ export async function deleteNote(db: DB, a: Actor, id: string) {
 
 /* ───────────── Summary (Dashboard + MCP) ───────────── */
 
-export async function getSummary(db: DB, a: Actor) {
+/** opts.agenda=false: ข้ามคิวรีนัด 7 วัน + วันเกิด (หน้าภาพรวมใช้การ์ด "กิจกรรมของเรา" ดึงเอง) — MCP ใช้ค่าเริ่มต้น */
+export async function getSummary(db: DB, a: Actor, opts: { agenda?: boolean } = {}) {
+  const withAgenda = opts.agenda !== false;
   const tz = tzOf(a);
   const today = todayIn(tz);
   const [couple, upcoming, items, planRows, ci, streak, recentNotes, birthdays] = await Promise.all([
     getCouple(db, a),
-    listEvents(db, a, { from: today, to: addDays(today, 6) }),
+    withAgenda ? listEvents(db, a, { from: today, to: addDays(today, 6) }) : Promise.resolve([] as Awaited<ReturnType<typeof listEvents>>),
     openItems(db, a, 8),
     getPlans(db, a),
     getCheckins(db, a, 7),
     checkinStreak(db, a),
     listNotes(db, a, { limit: 3 }),
-    listBirthdays(db, a, { from: today, to: addDays(today, 30) }),
+    withAgenda ? listBirthdays(db, a, { from: today, to: addDays(today, 30) }) : Promise.resolve([] as Awaited<ReturnType<typeof listBirthdays>>),
   ]);
   const todayCi = ci.days[0];
   const moods = ci.days.map((d) => ({ date: d.date, mine: d.mine?.mood ?? null, partner: d.partner?.mood ?? null })).reverse();

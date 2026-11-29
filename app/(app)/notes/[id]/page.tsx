@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Check, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, Lock, Trash2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { SubmitButton } from "@/components/submit-button";
 import { deleteNoteAction, saveNoteAction } from "@/app/actions";
@@ -40,10 +40,16 @@ export default async function NotePage({ params, searchParams }: { params: Promi
               {mine ? (
                 <div className="flex items-center gap-2">
                   <Label htmlFor="visibility">การมองเห็น</Label>
-                  <NativeSelect id="visibility" name="visibility" defaultValue={note?.visibility ?? "shared"} className="w-40">
-                    <option value="shared">แชร์กับแฟน</option>
-                    <option value="private">ส่วนตัว (เห็นคนเดียว)</option>
-                  </NativeSelect>
+                  <Select
+                    id="visibility"
+                    name="visibility"
+                    defaultValue={note?.visibility ?? "shared"}
+                    className="w-44"
+                    options={[
+                      { value: "shared", label: "แชร์กับแฟน", description: "เห็นทั้งคู่", icon: <Users /> },
+                      { value: "private", label: "ส่วนตัว", description: "เห็นคนเดียว", icon: <Lock /> },
+                    ]}
+                  />
                 </div>
               ) : (
                 <span className="text-sm text-muted-foreground">เขียนโดย {author}</span>
