@@ -65,3 +65,31 @@ export const PRESETS: Preset[] = [
   { id: "m6", label: "6 เดือน", range: (t) => ({ from: t, to: addMonths(t, 6) }) },
   { id: "next-year", label: "ปีหน้า", range: (t) => { const y = Number(t.slice(0, 4)) + 1; return { from: `${y}-01-01`, to: `${y}-12-31` }; } },
 ];
+
+/* ───────── URL ของหน้า /agenda (?f=all|month|m3|m6|past|custom&from&to) ───────── */
+
+const URL_ID: Record<FilterId, string> = { upcoming: "all", month: "month", m3: "m3", m6: "m6", past: "past", custom: "custom" };
+
+export function filterToSearch(f: AgendaFilter): string {
+  if (f.id === "custom" && f.from && f.to) return `f=custom&from=${f.from}&to=${f.to}`;
+  if (f.id === "custom") return "";
+  return f.id === "upcoming" ? "" : `f=${URL_ID[f.id]}`;
+}
+
+function validYmd(v: unknown): v is string {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v && v >= "1900-01-01" && v <= "2999-12-31";
+}
+
+/** อ่านตัวกรองจาก searchParams — ค่าไม่ถูกต้อง = ทั้งหมดที่กำลังมา */
+export function parseFilter(sp: { f?: string | string[]; from?: string | string[]; to?: string | string[] }): AgendaFilter {
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  const f = one(sp.f);
+  if (f === "month" || f === "m3" || f === "m6" || f === "past") return { id: f };
+  if (f === "custom") {
+    const from = one(sp.from), to = one(sp.to);
+    if (validYmd(from) && validYmd(to) && from <= to) return { id: "custom", from, to };
+  }
+  return { id: "upcoming" };
+}

@@ -9,7 +9,7 @@ import { loadAgendaAction } from "@/app/(app)/agenda-actions";
 import type { AgendaEvent, AgendaPage } from "@/lib/core/agenda";
 import type { BirthdayPin } from "@/lib/core/birthday";
 import { formatDateTh, formatEventRange, formatTime, isoToLocalYmd } from "@/lib/time";
-import { FILTER_CHIPS, filterQuery, rangeLabel, type AgendaFilter, type FilterId } from "./filters";
+import { FILTER_CHIPS, filterQuery, filterToSearch, rangeLabel, type AgendaFilter, type FilterId } from "./filters";
 import { RangeSheet } from "./range-sheet";
 
 type State = { items: AgendaEvent[]; birthdays: BirthdayPin[]; nextCursor: string | null };
@@ -26,8 +26,24 @@ const EMPTY_TEXT: Record<FilterId, string> = {
   past: "ยังไม่มีนัดที่ผ่านมา",
 };
 
-export function AgendaCard({ initial, today, tz }: { initial: AgendaPage | null; today: string; tz: string }) {
-  const [filter, setFilter] = useState<AgendaFilter>({ id: "upcoming" });
+const PREVIEW_ROWS = 5;
+
+/** variant "card" = การ์ดบนภาพรวม (มือถือโชว์ตัวอย่าง 5 แถว + ดูทั้งหมด); "page" = หน้า /agenda เต็ม (ไม่มีกล่องเลื่อนซ้อน) */
+export function AgendaCard({
+  initial,
+  today,
+  tz,
+  variant = "card",
+  initialFilter = { id: "upcoming" },
+}: {
+  initial: AgendaPage | null;
+  today: string;
+  tz: string;
+  variant?: "card" | "page";
+  initialFilter?: AgendaFilter;
+}) {
+  const isPage = variant === "page";
+  const [filter, setFilter] = useState<AgendaFilter>(initialFilter);
   const [data, setData] = useState<State>(initial ?? { items: [], birthdays: [], nextCursor: null });
   const [loading, setLoading] = useState(initial === null);
   const [more, setMore] = useState(false);
@@ -73,7 +89,7 @@ export function AgendaCard({ initial, today, tz }: { initial: AgendaPage | null;
 
   // SSR ไม่สำเร็จ (initial = null) → โหลดเองครั้งแรก
   useEffect(() => {
-    if (initial === null) fetchFirst({ id: "upcoming" }, 0);
+    if (initial === null) fetchFirst(initialFilter, 0);
     return () => {
       seq.current++;
       if (timer.current) clearTimeout(timer.current);
@@ -83,6 +99,11 @@ export function AgendaCard({ initial, today, tz }: { initial: AgendaPage | null;
 
   function choose(f: AgendaFilter) {
     setFilter(f);
+    // หน้า /agenda: เก็บตัวกรองไว้ใน URL (replaceState ไม่ทำให้ server render ซ้ำ) ให้รีเฟรช/ย้อนกลับแล้วยังอยู่
+    if (isPage && typeof window !== "undefined") {
+      const q = filterToSearch(f);
+      window.history.replaceState(window.history.state, "", `/agenda${q ? `?${q}` : ""}`);
+    }
     fetchFirst(f, 150);
   }
 
@@ -113,12 +134,14 @@ export function AgendaCard({ initial, today, tz }: { initial: AgendaPage | null;
     ];
     // วันเดียวกัน: วันเกิดขึ้นก่อน; ลำดับวันตาม order ของตัวกรอง
     rows.sort((x, y) => (x.day === y.day ? (x.kind === y.kind ? 0 : x.kind === "birthday" ? -1 : 1) : x.day < y.day ? -1 : 1) * (desc && x.day !== y.day ? -1 : 1));
-    const out: { ym: string; rows: Row[]; n: number }[] = [];
+    const out: { ym: string; rows: Row[]; n: number; start: number }[] = [];
+    let idx = 0;
     for (const r of rows) {
       const ym = r.day.slice(0, 7);
       let g = out[out.length - 1];
-      if (!g || g.ym !== ym) out.push((g = { ym, rows: [], n: 0 }));
+      if (!g || g.ym !== ym) out.push((g = { ym, rows: [], n: 0, start: idx }));
       g.rows.push(r);
+      idx++;
       if (r.kind === "event") g.n++;
     }
     return out;
@@ -126,6 +149,7 @@ export function AgendaCard({ initial, today, tz }: { initial: AgendaPage | null;
 
   const n = data.items.length;
   const label = rangeLabel(filter, today);
+  const totalRows = n + data.birthdays.length;
   const onChipKey = (e: React.KeyboardEvent, i: number) => {
     const n = FILTER_CHIPS.length;
     const j = e.key === "ArrowRight" || e.key === "ArrowDown" ? (i + 1) % n : e.key === "ArrowLeft" || e.key === "ArrowUp" ? (i - 1 + n) % n : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : -1;
@@ -138,14 +162,9 @@ export function AgendaCard({ initial, today, tz }: { initial: AgendaPage | null;
   };
 
   return (
-    <Card className="min-w-0">
-      <CardHeader>
-        <CardTitle><CalendarHeart className="size-4 text-primary" /> กิจกรรมของเรา</CardTitle>
-        <Link href="/calendar" className="text-sm text-primary underline-offset-4 hover:underline">เปิดปฏิทิน →</Link>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
+    <Shell isPage={isPage}>
         <div className="relative">
-          <div role="radiogroup" aria-label="ช่วงเวลา" className="-mx-5 flex gap-2 overflow-x-auto px-5 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div role="radiogroup" aria-label="ช่วงเวลา" className={`flex gap-2 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${isPage ? "-mx-4 px-4 md:mx-0 md:px-0" : "-mx-5 px-5"}`}>
             {FILTER_CHIPS.map((c, i) => {
               const active = filter.id === c.id;
               const isCustom = c.id === "custom";
@@ -194,7 +213,7 @@ export function AgendaCard({ initial, today, tz }: { initial: AgendaPage | null;
           {loading ? "กำลังโหลด…" : `${data.nextCursor ? "อย่างน้อย " : ""}${n} นัด · ${label}`}
         </p>
 
-        <div className="sm:-mx-1 sm:max-h-[60vh] sm:overflow-y-auto sm:px-1" aria-busy={loading || more}>
+        <div className={isPage ? "" : "sm:-mx-1 sm:max-h-[60vh] sm:overflow-y-auto sm:px-1"} aria-busy={loading || more}>
           {error && (
             <div role="alert" className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
               <span>{error.msg}</span>
@@ -212,17 +231,25 @@ export function AgendaCard({ initial, today, tz }: { initial: AgendaPage | null;
           ) : (
             <div className={loading ? "opacity-60 transition-opacity" : "transition-opacity"}>
               {groups.map((g) => (
-                <section key={g.ym} aria-label={formatDateTh(`${g.ym}-01`, { month: "long", year: "numeric" })}>
-                  <h3 className="bg-card py-1.5 sm:sticky sm:top-0 sm:z-10 text-xs font-medium text-muted-foreground">
+                <section key={g.ym} className={!isPage && g.start >= PREVIEW_ROWS ? "max-sm:hidden" : undefined} aria-label={formatDateTh(`${g.ym}-01`, { month: "long", year: "numeric" })}>
+                  <h3 className={`py-1.5 text-xs font-medium text-muted-foreground ${isPage ? "sticky top-[calc(max(0.75rem,env(safe-area-inset-top))_+_3.0625rem)] z-10 bg-background md:top-0" : "bg-card sm:sticky sm:top-0 sm:z-10"}`}>
                     {formatDateTh(`${g.ym}-01`, { month: "long", year: "numeric" })} · {g.n} นัด
                   </h3>
                   <ul className="flex flex-col gap-1 pb-2">
-                    {g.rows.map((r) => (r.kind === "event" ? <EventRow key={r.key} e={r.e} day={r.day} today={today} tz={tz} /> : <BirthdayRow key={r.key} b={r.b} />))}
+                    {g.rows.map((r, ri) => {
+                      const hide = !isPage && g.start + ri >= PREVIEW_ROWS ? "max-sm:hidden" : undefined;
+                      return r.kind === "event" ? <EventRow key={r.key} e={r.e} day={r.day} today={today} tz={tz} cls={hide} /> : <BirthdayRow key={r.key} b={r.b} cls={hide} />;
+                    })}
                   </ul>
                 </section>
               ))}
+              {!isPage && (totalRows > PREVIEW_ROWS || data.nextCursor) && (
+                <Button asChild variant="outline" className="mt-1 h-11 w-full sm:hidden">
+                  <Link href={`/agenda${filterToSearch(filter) ? `?${filterToSearch(filter)}` : ""}`}>ดูทั้งหมด ({n}{data.nextCursor ? "+" : ""})</Link>
+                </Button>
+              )}
               {data.nextCursor && (
-                <div className="flex justify-center py-2">
+                <div className={`flex justify-center py-2 ${isPage ? "" : "max-sm:hidden"}`}>
                   <Button variant="outline" size="sm" onClick={loadMore} disabled={more || loading}>
                     {more && <Loader2 className="animate-spin" />} โหลดเพิ่ม
                   </Button>
@@ -231,7 +258,19 @@ export function AgendaCard({ initial, today, tz }: { initial: AgendaPage | null;
             </div>
           )}
         </div>
-      </CardContent>
+    </Shell>
+  );
+}
+
+function Shell({ isPage, children }: { isPage: boolean; children: React.ReactNode }) {
+  if (isPage) return <div className="flex min-w-0 flex-col gap-3">{children}</div>;
+  return (
+    <Card className="min-w-0">
+      <CardHeader>
+        <CardTitle><CalendarHeart className="size-4 text-primary" /> กิจกรรมของเรา</CardTitle>
+        <Link href="/calendar" className="text-sm text-primary underline-offset-4 hover:underline">เปิดปฏิทิน →</Link>
+      </CardHeader>
+      <CardContent className="flex min-w-0 flex-col gap-3">{children}</CardContent>
     </Card>
   );
 }
@@ -247,13 +286,13 @@ function DateBlock({ day, pink }: { day: string; pink?: boolean }) {
   );
 }
 
-function EventRow({ e, day, today, tz }: { e: AgendaEvent; day: string; today: string; tz: string }) {
+function EventRow({ e, day, today, tz, cls }: { e: AgendaEvent; day: string; today: string; tz: string; cls?: string }) {
   const endDay = e.endAt ? isoToLocalYmd(e.endAt, tz) : day;
   const multiDay = endDay !== day;
   const ongoing = day < today && endDay >= today;
   const sub = multiDay ? formatEventRange(e, tz) : e.allDay ? "ทั้งวัน" : formatTime(e.startAt, tz) + (e.endAt ? ` – ${formatTime(e.endAt, tz)}` : "");
   return (
-    <li>
+    <li className={cls}>
       <Link href={calHref(day)} className="flex min-h-14 items-center gap-3 rounded-lg px-1.5 py-1.5 text-sm hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
         <DateBlock day={day} />
         <div className="min-w-0 flex-1">
@@ -268,9 +307,9 @@ function EventRow({ e, day, today, tz }: { e: AgendaEvent; day: string; today: s
   );
 }
 
-function BirthdayRow({ b }: { b: BirthdayPin }) {
+function BirthdayRow({ b, cls }: { b: BirthdayPin; cls?: string }) {
   return (
-    <li>
+    <li className={cls}>
       <Link href={calHref(b.date)} className="flex min-h-14 items-center gap-3 rounded-lg bg-pink-100 px-1.5 py-1.5 text-sm text-pink-950 hover:bg-pink-200 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none dark:bg-pink-950/70 dark:text-pink-50 dark:hover:bg-pink-900/70">
         <DateBlock day={b.date} pink />
         <p className="flex min-w-0 flex-1 items-center gap-2 font-medium">
