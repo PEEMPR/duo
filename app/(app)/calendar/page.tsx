@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { AgendaCard } from "@/components/agenda/agenda-card";
+import { listAgendaPage } from "@/lib/core/agenda";
 import { Cake, ChevronLeft, ChevronRight, Clock, MapPin, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,7 +19,7 @@ import { EVENT_ERRORS, eventDays, listBirthdays, listEvents } from "@/lib/core";
 import { and, eq, gte, lt, sql } from "drizzle-orm";
 import { events as eventsTable } from "@/lib/db/schema";
 import { appTz, db, requireActor } from "@/lib/server";
-import { addDays, formatDateTh, formatEventRange, isoToLocalYmd, localToIso, todayIn } from "@/lib/time";
+import { DEFAULT_TZ, addDays, formatDateTh, formatEventRange, isoToLocalYmd, localToIso, todayIn } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 const KNOWN_ERRORS: ReadonlySet<string> = new Set([...Object.values(EVENT_ERRORS), ...Object.values(REMINDER_ERRORS)]);
@@ -55,7 +57,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const yFrom = localToIso(`${dotYear}-01-01`, "00:00", actor.tz);
   const yLow = localToIso(addDays(`${dotYear}-01-01`, -367), "00:00", actor.tz);
   const yTo = localToIso(`${dotYear + 1}-01-01`, "00:00", actor.tz);
-  const [evts, birthdays, yearRows] = await Promise.all([
+  const [evts, birthdays, yearRows, agenda] = await Promise.all([
     listEvents(db(), actor, { from: cells[0], to: cells[41] }),
     listBirthdays(db(), actor, { from: cells[0], to: cells[41] }),
     db()
@@ -63,6 +65,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       .from(eventsTable)
       .where(and(eq(eventsTable.coupleId, actor.coupleId), lt(eventsTable.startAt, yTo), gte(eventsTable.startAt, yLow), gte(sql`coalesce(${eventsTable.endAt}, ${eventsTable.startAt})`, yFrom)))
       .all(),
+    // สรุปกิจกรรม (เหมือนการ์ดในหน้าภาพรวม) — พังก็ไม่ให้ทั้งหน้าล้ม การ์ดจะโหลดเองฝั่ง client
+    listAgendaPage(db(), actor, { from: today, order: "asc" }).catch(() => null),
   ]);
   const dotSet = new Set<number>();
   for (const r of yearRows) {
@@ -121,8 +125,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
                       <Cake className="mx-auto mt-0.5 size-3.5 text-pink-500" role="img" aria-label={bds.map(birthdayLabel).join(", ")} />
                     )}
                     <div className="mt-0.5 hidden flex-col gap-0.5 sm:flex">
-                      {list.slice(0, 2).map((e) => <span key={e.id} className="truncate rounded bg-primary/10 px-1 text-[10px] text-primary">{e.title}</span>)}
-                      {list.length > 2 && <span className="text-[10px] text-muted-foreground">+{list.length - 2}</span>}
+                      {list.slice(0, 2).map((e) => <span key={e.id} className="truncate rounded bg-primary/10 px-1 text-[0.625rem] text-primary">{e.title}</span>)}
+                      {list.length > 2 && <span className="text-[0.625rem] text-muted-foreground">+{list.length - 2}</span>}
                     </div>
                     {list.length > 0 && <span className="mx-auto mt-1 size-1.5 rounded-full bg-primary sm:hidden" />}
                   </Link>
@@ -186,6 +190,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           </Card>
         </div>
       </div>
+      <section aria-label="สรุปกิจกรรม" className="mt-5">
+        <AgendaCard initial={agenda} today={today} tz={actor.tz || DEFAULT_TZ} headerLink={{ href: "/agenda", label: "ดูทั้งหมด →" }} />
+      </section>
     </div>
   );
 }

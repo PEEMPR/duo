@@ -142,7 +142,7 @@ export function SpeechQueue({
       <p className="sr-only" aria-live="polite" aria-atomic="true">
         {liveText}
       </p>
-      <div className="max-h-[9.5rem] overflow-y-auto text-[15px] leading-relaxed break-words">
+      <div className="max-h-[9.5rem] overflow-y-auto text-[0.9375rem] leading-relaxed break-words">
         {item.href ? (
           <Link href={item.href} className="block rounded-md outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
             {body}

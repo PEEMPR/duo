@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import { ServiceWorkerRegister } from "@/components/sw-register";
+import { FONT_COOKIE, fontScalePct, parseFontScale } from "@/lib/font-scale";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -17,9 +19,10 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const font = parseFontScale((await cookies()).get(FONT_COOKIE)?.value);
   return (
-    <html lang="th">
+    <html lang="th" data-font={font} style={font === "md" ? undefined : { fontSize: `${fontScalePct(font)}%` }}>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />

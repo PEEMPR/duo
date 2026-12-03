@@ -6,16 +6,18 @@ import { KIND_META } from "@/components/list-kinds";
 import { PageHeader } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import { createListAction } from "@/app/actions";
-import { getLists } from "@/lib/core";
+import { getLists, openItems } from "@/lib/core";
+import { OpenItemsCard } from "@/components/open-items-card";
 import { db, requireActor } from "@/lib/server";
 
 
 export default async function ListsPage() {
   const { actor } = await requireActor();
-  const lists = await getLists(db(), actor);
+  const [lists, open] = await Promise.all([getLists(db(), actor), openItems(db(), actor, 8)]);
   return (
     <div>
       <PageHeader title="รายการของเรา" description="แบ่งงาน แชร์ไอเดีย ทำไปด้วยกัน" />
+      <OpenItemsCard items={open} showLink={false} className="mb-4" />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {lists.map((l) => {
           const { icon: Icon, label } = KIND_META[l.kind];

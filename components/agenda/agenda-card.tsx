@@ -35,12 +35,15 @@ export function AgendaCard({
   tz,
   variant = "card",
   initialFilter = { id: "upcoming" },
+  headerLink = { href: "/calendar", label: "เปิดปฏิทิน →" },
 }: {
   initial: AgendaPage | null;
   today: string;
   tz: string;
   variant?: "card" | "page";
   initialFilter?: AgendaFilter;
+  /** ลิงก์มุมขวาของหัวการ์ด (ในหน้าปฏิทินชี้ไป /agenda แทน) */
+  headerLink?: { href: string; label: string };
 }) {
   const isPage = variant === "page";
   const [filter, setFilter] = useState<AgendaFilter>(initialFilter);
@@ -162,7 +165,7 @@ export function AgendaCard({
   };
 
   return (
-    <Shell isPage={isPage}>
+    <Shell isPage={isPage} headerLink={headerLink}>
         <div className="relative">
           <div role="radiogroup" aria-label="ช่วงเวลา" className={`flex gap-2 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${isPage ? "-mx-4 px-4 md:mx-0 md:px-0" : "-mx-5 px-5"}`}>
             {FILTER_CHIPS.map((c, i) => {
@@ -262,13 +265,13 @@ export function AgendaCard({
   );
 }
 
-function Shell({ isPage, children }: { isPage: boolean; children: React.ReactNode }) {
+function Shell({ isPage, headerLink, children }: { isPage: boolean; headerLink: { href: string; label: string }; children: React.ReactNode }) {
   if (isPage) return <div className="flex min-w-0 flex-col gap-3">{children}</div>;
   return (
     <Card className="min-w-0">
       <CardHeader>
         <CardTitle><CalendarHeart className="size-4 text-primary" /> กิจกรรมของเรา</CardTitle>
-        <Link href="/calendar" className="text-sm text-primary underline-offset-4 hover:underline">เปิดปฏิทิน →</Link>
+        <Link href={headerLink.href} className="text-sm text-primary underline-offset-4 hover:underline">{headerLink.label}</Link>
       </CardHeader>
       <CardContent className="flex min-w-0 flex-col gap-3">{children}</CardContent>
     </Card>
@@ -281,7 +284,7 @@ function DateBlock({ day, pink }: { day: string; pink?: boolean }) {
   return (
     <div className={`flex size-11 shrink-0 flex-col items-center justify-center rounded-lg leading-tight ${pink ? "bg-pink-200 text-pink-900 dark:bg-pink-500/30 dark:text-pink-50" : "bg-muted"}`}>
       <span className="text-base font-semibold">{Number(day.slice(8, 10))}</span>
-      <span className={`text-[10px] ${pink ? "" : "text-muted-foreground"}`}>{formatDateTh(day, { weekday: "short" })}</span>
+      <span className={`text-[0.625rem] ${pink ? "" : "text-muted-foreground"}`}>{formatDateTh(day, { weekday: "short" })}</span>
     </div>
   );
 }
@@ -298,7 +301,7 @@ function EventRow({ e, day, today, tz, cls }: { e: AgendaEvent; day: string; tod
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">{e.title}</p>
           <p className="truncate text-xs text-muted-foreground">
-            {ongoing && <span className="mr-1.5 rounded bg-accent px-1.5 py-0.5 text-[10px] text-accent-foreground">กำลังอยู่ในช่วงนัด</span>}
+            {ongoing && <span className="mr-1.5 rounded bg-accent px-1.5 py-0.5 text-[0.625rem] text-accent-foreground">กำลังอยู่ในช่วงนัด</span>}
             {sub}
           </p>
         </div>

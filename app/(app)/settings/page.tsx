@@ -1,7 +1,7 @@
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
-import { Bell, Bot, Check, Clock, Heart, LogOut, Palette, PawPrint, RefreshCw, Smartphone, UserRound, Users } from "lucide-react";
+import { Bell, Bot, Check, Clock, Heart, LogOut, Palette, PawPrint, RefreshCw, Smartphone, Type, UserRound, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -9,6 +9,8 @@ import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import { changeEmailAction, updateBirthdayAction, logoutAction, regenerateInviteAction, setCharacterAction, updatePetSettingsAction, updateCoupleAction, updateNameAction, updateNotifyPrefsAction, updateThemeAction } from "@/app/actions";
+import { FontSizePicker } from "@/components/font-size-picker";
+import { FONT_COOKIE, parseFontScale } from "@/lib/font-scale";
 import { PushSetup } from "@/components/push-setup";
 import { Select } from "@/components/ui/select";
 import type { EmailChangeError } from "@/lib/auth";
@@ -49,6 +51,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     .get())!;
   const prefs = parsePrefs(me.prefs);
   const vapidPublicKey = (env as { VAPID_PUBLIC_KEY?: string }).VAPID_PUBLIC_KEY ?? null;
+  const fontScale = parseFontScale((await cookies()).get(FONT_COOKIE)?.value);
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
 
@@ -227,6 +230,16 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </CardContent>
         </Card>
 
+        <Card className="md:col-span-2">
+          <CardHeader className="flex-col">
+            <CardTitle><Type className="size-4 text-primary" /> ขนาดตัวอักษร</CardTitle>
+            <CardDescription>จำเฉพาะเครื่องนี้</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <FontSizePicker initial={fontScale} />
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader className="flex-col">
             <CardTitle><Users className="size-4 text-primary" /> สมาชิก</CardTitle>
@@ -277,7 +290,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </Card>
       </div>
       <form action={logoutAction}>
-        <Button variant="outline"><LogOut /> ออกจากระบบ ({user.email})</Button>
+        <Button variant="outline" className="max-w-full"><LogOut className="shrink-0" /> <span className="truncate">ออกจากระบบ ({user.email})</span></Button>
       </form>
     </div>
   );

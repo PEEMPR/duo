@@ -47,7 +47,7 @@ export function BottomNav() {
         {NAV.filter((n) => MOBILE.includes(n.href)).map(({ href, label, icon: Icon }) => {
           const active = path.startsWith(href);
           return (
-            <Link key={href} href={href} className={cn("flex flex-col items-center gap-1 py-2 text-[11px] text-muted-foreground", active && "text-primary")}>
+            <Link key={href} href={href} className={cn("flex flex-col items-center gap-1 py-2 text-[0.6875rem] text-muted-foreground", active && "text-primary")}>
               <Icon className={cn("size-5", active && "fill-primary/15")} />
               {label}
             </Link>

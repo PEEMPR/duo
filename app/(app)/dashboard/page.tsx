@@ -5,13 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { moodEmoji } from "@/components/mood";
-import { toggleItemAction } from "@/app/actions";
 import { getRoomState, getSummary } from "@/lib/core";
 import { RoomClient } from "@/components/pet/room-client";
 import { db, requireActor } from "@/lib/server";
 import { DEFAULT_TZ, daysBetween, formatDateTh, todayIn } from "@/lib/time";
 import { listAgendaPage } from "@/lib/core/agenda";
 import { AgendaCard } from "@/components/agenda/agenda-card";
+import { OpenItemsCard } from "@/components/open-items-card";
 
 export default async function Dashboard() {
   const { actor } = await requireActor();
@@ -78,31 +78,7 @@ export default async function Dashboard() {
 
         <AgendaCard initial={agenda} today={s.today} tz={tz} />
 
-        <Card>
-          <CardHeader>
-            <CardTitle><CheckCircle2 className="size-4 text-primary" /> งานที่ค้าง</CardTitle>
-            <Link href="/lists" className="text-muted-foreground hover:text-foreground"><ArrowRight className="size-4" /></Link>
-          </CardHeader>
-          <CardContent>
-            {s.openItems.length === 0 ? (
-              <Empty text="ไม่มีงานค้าง เยี่ยมมาก ✨" />
-            ) : (
-              <ul className="flex flex-col gap-1">
-                {s.openItems.map((i) => (
-                  <li key={i.id} className="flex items-center gap-2 text-sm">
-                    <form action={toggleItemAction}>
-                      <input type="hidden" name="id" value={i.id} />
-                      <input type="hidden" name="done" value="1" />
-                      <button className="flex text-muted-foreground hover:text-primary" aria-label="ทำเสร็จแล้ว"><Circle className="size-4" /></button>
-                    </form>
-                    <span className="truncate">{i.text}</span>
-                    <Badge variant="outline" className="ml-auto">{i.listName}</Badge>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+        <OpenItemsCard items={s.openItems} />
 
         <Card>
           <CardHeader>

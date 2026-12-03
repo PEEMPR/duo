@@ -67,7 +67,7 @@ export function MemoryBubble({ memory, onSeen }: { memory: RoomState["memory"]; 
         enteredId === current.id && "motion-safe:opacity-100",
       )}
     >
-      <div className="mb-0.5 flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+      <div className="mb-0.5 flex items-center gap-1 text-[0.6875rem] font-medium text-muted-foreground">
         <History className="size-3" aria-hidden />
         ปีที่แล้ววันนี้
       </div>
