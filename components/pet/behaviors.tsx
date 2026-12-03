@@ -2,15 +2,18 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import type { PetMood, PetPose, RoomPet } from "@/lib/core/pet";
+import { foodOf, type FoodId } from "@/lib/foods";
 
 /**
  * Client-only pet life (S8).
  *
  * window CustomEvent "duo-pet":
- *   detail: { type: "hug" | "miss" | "treat"; from: "me" | "partner"; target?: "me" | "partner" }
- *   - hug   : pet of `from` runs to the other pet (if shown & awake); both show love + hearts
- *   - miss  : hearts float from the pet of `from`
- *   - treat : pet of `target` (default: the other side of `from`) chomps happily with a 🍪
+ *   detail: { type: "hug" | "miss" | "treat"; from: "me" | "partner"; target?: "me" | "partner"; food?: FoodId }
+ *   - hug   : both pets (woken up if asleep) walk to each other, jump together, show love + hearts
+ *             (no other pet shown → the sender just shows love + hearts)
+ *   - miss  : a heart flies from the pet of `from` to the other pet, which then lights up with hearts
+ *             (no other pet shown → hearts float from the sender)
+ *   - treat : pet of `target` (default: the other side of `from`) chomps happily with the chosen food
  *   Dispatch with: window.dispatchEvent(new CustomEvent("duo-pet", { detail }))
  *
  * No per-frame state: everything animates in CSS ("pet behaviors" block in globals.css);
@@ -32,10 +35,10 @@ export type PetBehavior = {
   overlay?: ReactNode;
 };
 
-export type DuoPetEventDetail = { type: "hug" | "miss" | "treat"; from: "me" | "partner"; target?: "me" | "partner" };
+export type DuoPetEventDetail = { type: "hug" | "miss" | "treat"; from: "me" | "partner"; target?: "me" | "partner"; food?: FoodId };
 
 type Role = "me" | "partner";
-type Act = { kind: "none" | "idle" | "fx"; cls: string; mood?: PetMood; pose?: PetPose; hearts?: boolean; cookie?: boolean };
+type Act = { kind: "none" | "idle" | "fx"; cls: string; mood?: PetMood; pose?: PetPose; hearts?: boolean; cookie?: boolean; food?: FoodId; fly?: "r" | "l" };
 type Spec = Omit<Act, "kind"> & { ms: number; idle?: boolean };
 type Latest = { userId: string; asleep: boolean; busy: boolean; reduced: boolean; ghost: boolean };
 type Entry = { ref: MutableRefObject<Latest>; play: (s: Spec) => void; isFx: () => boolean };
@@ -74,10 +77,18 @@ function Hearts() {
     </span>
   );
 }
-function Cookie() {
+function Cookie({ food }: { food?: FoodId }) {
   return (
     <span aria-hidden className="pet-b-fx">
-      <span className="pet-b-cookie">🍪</span>
+      <span className="pet-b-cookie">{foodOf(food).emoji}</span>
+    </span>
+  );
+}
+/** หัวใจลอยโค้งจากน้องตัวนี้ไปหาอีกตัว (r = ไปทางขวา, l = ไปทางซ้าย) */
+function FlyHeart({ dir }: { dir: "r" | "l" }) {
+  return (
+    <span aria-hidden className="pet-b-fx">
+      <span className={`pet-b-fly pet-b-fly-${dir}`}>💗</span>
     </span>
   );
 }
@@ -117,6 +128,8 @@ export function usePetBehavior(pet: RoomPet, opts?: PetBehaviorOptions): PetBeha
         pose: s.pose,
         hearts: s.hearts,
         cookie: s.cookie,
+        food: s.food,
+        fly: l.reduced ? undefined : s.fly,
       };
       if (actTimer.current != null) {
         window.clearTimeout(actTimer.current);
@@ -144,15 +157,25 @@ export function usePetBehavior(pet: RoomPet, opts?: PetBehaviorOptions): PetBeha
       if (role === "partner" && !active("partner")) return;
       const l = latest.current;
       if (d.type === "hug") {
-        const peer = active(other(d.from));
-        const mover = role === d.from;
-        const canRun = mover && !!peer && !l.asleep && !peer.ref.current.asleep;
-        play({ cls: canRun ? "pet-b-run" : "", mood: "love", hearts: true, ms: canRun ? 2800 : 2200 });
+        const both = !!active("me") && !!active("partner");
+        // มีสองตัว: ทั้งคู่ตื่น (ถ้าหลับ) เดินเข้าหากันแล้วกระโดดพร้อมกัน · มีตัวเดียว: แค่ทำหน้ารัก + หัวใจ
+        if (both) play({ cls: "pet-b-hug", mood: "love", pose: "stand", hearts: true, ms: 3000 });
+        else if (role === d.from) play({ cls: "", mood: "love", hearts: true, ms: 2200 });
       } else if (d.type === "miss") {
-        if (role === d.from) play({ cls: l.asleep ? "" : "pet-b-hop", hearts: true, ms: 2400 });
+        const peer = active(other(d.from));
+        if (role === d.from) {
+          if (peer) play({ cls: l.asleep ? "" : "pet-b-hop", hearts: l.reduced, fly: role === "me" ? "r" : "l", ms: 1900 });
+          else play({ cls: l.asleep ? "" : "pet-b-hop", hearts: true, ms: 2400 });
+        } else if (peer) {
+          // หัวใจไปถึงแล้ว → อีกตัวดีใจ (ไม่ปลุกถ้าหลับอยู่)
+          later(() => {
+            const asleepNow = latest.current.asleep;
+            play({ cls: asleepNow ? "" : "pet-b-hop", mood: "love", hearts: true, ms: 2000 });
+          }, latest.current.reduced ? 0 : 1500);
+        }
       } else if (d.type === "treat") {
         const target = d.target ?? other(d.from);
-        if (role === target) play({ cls: "pet-b-chomp", mood: "excited", pose: "stand", cookie: true, ms: 1800 });
+        if (role === target) play({ cls: "pet-b-chomp", mood: "excited", pose: "stand", cookie: true, food: d.food, ms: 1800 });
       }
     };
     window.addEventListener("duo-pet", onEvent);
@@ -204,7 +227,7 @@ export function usePetBehavior(pet: RoomPet, opts?: PetBehaviorOptions): PetBeha
       actTimer.current = null;
       if (reg.get(role) === entry) reg.delete(role);
     };
-  }, [role, play]);
+  }, [role, play, later]);
 
   const onTap = useCallback(() => {
     if (latest.current.asleep) play({ cls: "", mood: "sleepy", pose: "stand", ms: 2000 });
@@ -225,8 +248,15 @@ export function usePetBehavior(pet: RoomPet, opts?: PetBehaviorOptions): PetBeha
       pose: act.pose,
       onTap,
       onLongPress,
-      overlay: act.hearts || act.cookie ? <>{act.hearts && <Hearts />}{act.cookie && <Cookie />}</> : undefined,
+      overlay:
+        act.hearts || act.cookie || act.fly ? (
+          <>
+            {act.hearts && <Hearts />}
+            {act.cookie && <Cookie food={act.food} />}
+            {act.fly && <FlyHeart dir={act.fly} />}
+          </>
+        ) : undefined,
     }),
-    [className, act.mood, act.pose, act.hearts, act.cookie, onTap, onLongPress],
+    [className, act.mood, act.pose, act.hearts, act.cookie, act.food, act.fly, onTap, onLongPress],
   );
 }

@@ -4,6 +4,7 @@ import { Cookie, Heart, HeartHandshake } from "lucide-react";
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { RoomState } from "@/lib/core/pet";
 import { feedTreatAction, hugAction, missAction, type RoomActionResult } from "@/app/(app)/room/actions";
+import { DEFAULT_FOOD, FOODS, foodOf, type FoodId } from "@/lib/foods";
 import { cn } from "@/lib/utils";
 
 type Kind = "hug" | "miss" | "treat";
@@ -17,6 +18,7 @@ export function ActionsBar({ state, onChange }: { state: RoomState; onChange: Di
   const pendingRef = useRef(false);
   const [msg, setMsg] = useState<{ text: string; error: boolean } | null>(null);
   const [choosing, setChoosing] = useState(false);
+  const [food, setFood] = useState<FoodId>(DEFAULT_FOOD);
   const timer = useRef<number | null>(null);
   useEffect(() => () => {
     if (timer.current != null) window.clearTimeout(timer.current);
@@ -33,7 +35,7 @@ export function ActionsBar({ state, onChange }: { state: RoomState; onChange: Di
     timer.current = window.setTimeout(() => setMsg(null), 4000);
   };
 
-  const run = async (kind: Kind, target: Target, call: () => Promise<RoomActionResult>) => {
+  const run = async (kind: Kind, target: Target, call: () => Promise<RoomActionResult>, extra?: { food: FoodId }) => {
     if (pendingRef.current) return;
     pendingRef.current = true;
     setPending(true);
@@ -42,7 +44,7 @@ export function ActionsBar({ state, onChange }: { state: RoomState; onChange: Di
       const r = await call();
       if (r.state) onChange(r.state);
       if (r.ok) {
-        window.dispatchEvent(new CustomEvent("duo-pet", { detail: { type: kind, from: "me", target } }));
+        window.dispatchEvent(new CustomEvent("duo-pet", { detail: { type: kind, from: "me", target, ...extra } }));
       } else if (r.retryAfter != null) {
         toast(`รออีก ${Math.max(1, Math.ceil(r.retryAfter))} วินาทีนะ`, false);
       } else {
@@ -56,11 +58,8 @@ export function ActionsBar({ state, onChange }: { state: RoomState; onChange: Di
     }
   };
 
-  const feed = (t: Target) => run("treat", t, () => feedTreatAction(t));
-  const onFeedClick = () => {
-    if (partner) setChoosing((v) => !v);
-    else void feed("me");
-  };
+  const feed = (t: Target) => run("treat", t, () => feedTreatAction(t, food), { food });
+  const onFeedClick = () => setChoosing((v) => !v);
 
   return (
     <div className="flex flex-col gap-2">
@@ -77,7 +76,7 @@ export function ActionsBar({ state, onChange }: { state: RoomState; onChange: Di
           type="button"
           className={btn}
           disabled={pending || treats <= 0}
-          aria-expanded={partner ? choosing : undefined}
+          aria-expanded={choosing}
           onClick={onFeedClick}
         >
           <Cookie className="size-5" aria-hidden />
@@ -89,14 +88,37 @@ export function ActionsBar({ state, onChange }: { state: RoomState; onChange: Di
         </button>
       </div>
 
-      {choosing && partner && (
-        <div role="group" aria-label="เลือกน้องที่จะป้อน" className="flex gap-2">
-          <button type="button" className={cn(btn, "min-h-11 flex-row")} disabled={pending} onClick={() => feed("partner")}>
-            ป้อนน้องของ {partnerName}
-          </button>
-          <button type="button" className={cn(btn, "min-h-11 flex-row")} disabled={pending} onClick={() => feed("me")}>
-            ป้อนน้องของฉัน
-          </button>
+      {choosing && (
+        <div className="flex flex-col gap-2 rounded-2xl border bg-card/60 p-2">
+          <div role="radiogroup" aria-label="เลือกอาหาร" className="flex justify-between gap-1">
+            {FOODS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                role="radio"
+                aria-checked={food === f.id}
+                aria-label={f.name}
+                title={f.name}
+                onClick={() => setFood(f.id)}
+                className={cn(
+                  "flex size-11 touch-manipulation items-center justify-center rounded-xl border text-2xl leading-none outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                  food === f.id ? "border-primary bg-primary/15 ring-1 ring-primary" : "border-transparent hover:bg-accent",
+                )}
+              >
+                <span aria-hidden>{f.emoji}</span>
+              </button>
+            ))}
+          </div>
+          <div role="group" aria-label="เลือกน้องที่จะป้อน" className="flex gap-2">
+            {partner && (
+              <button type="button" className={cn(btn, "min-h-11 flex-row")} disabled={pending || treats <= 0} onClick={() => feed("partner")}>
+                ป้อน{foodOf(food).emoji} น้องของ {partnerName}
+              </button>
+            )}
+            <button type="button" className={cn(btn, "min-h-11 flex-row")} disabled={pending || treats <= 0} onClick={() => feed("me")}>
+              ป้อน{foodOf(food).emoji} น้องของฉัน
+            </button>
+          </div>
         </div>
       )}
 
@@ -104,7 +126,7 @@ export function ActionsBar({ state, onChange }: { state: RoomState; onChange: Di
         <p className="text-center text-xs text-muted-foreground">
           {noPartner ? "ยังไม่มีคู่" : null}
           {noPartner && treats <= 0 ? " · " : null}
-          {treats <= 0 ? "ทำรายการให้เสร็จเพื่อรับขนม (วันละ 5 ชิ้น)" : null}
+          {treats <= 0 ? "ทำรายการให้เสร็จหรือเช็กอินเพื่อรับขนม (วันละ 5 ชิ้น)" : null}
         </p>
       )}
 

@@ -1,5 +1,6 @@
 "use server";
 
+import { DEFAULT_FOOD, isFoodId } from "@/lib/foods";
 import { feedTreat, getRoomState, isRoomId, markSeen, sendHug, sendMiss, setRoom, type RoomState } from "@/lib/core";
 import { db, requireActor } from "@/lib/server";
 
@@ -45,10 +46,10 @@ export async function missAction(): Promise<RoomActionResult> {
   return { ok: true, state: await getRoomState(db(), actor) };
 }
 
-export async function feedTreatAction(target: "me" | "partner"): Promise<RoomActionResult> {
+export async function feedTreatAction(target: "me" | "partner", food?: string): Promise<RoomActionResult> {
   const { actor } = await requireActor();
   if (target !== "me" && target !== "partner") return { ok: false };
-  const r = await feedTreat(db(), actor, target);
+  const r = await feedTreat(db(), actor, target, isFoodId(food) ? food : DEFAULT_FOOD);
   const state = await getRoomState(db(), actor);
   return r.ok ? { ok: true, state } : { ok: false, state };
 }

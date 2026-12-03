@@ -11,7 +11,7 @@ import { isThemeId } from "../themes";
 import { notifyPartner } from "../notify";
 import { normalizeRemindBefore, remindBeforeLabel, type RemindBefore } from "../reminders";
 import { listBirthdays } from "./birthday";
-import { earnTreatForItem, recordActivity, recordActivityOnce } from "./pet";
+import { earnTreat, earnTreatForItem, recordActivity, recordActivityOnce } from "./pet";
 import { addDays, daysBetween, DEFAULT_TZ, isoToLocalYmd, localToIso, todayIn } from "../time";
 
 export * from "./birthday";
@@ -333,6 +333,7 @@ export async function submitCheckin(db: DB, a: Actor, raw: z.input<typeof Checki
   if (!existed) {
     await safeNotify(db, a, { type: "checkin", date }); // แจ้งเฉพาะครั้งแรกของวัน ไม่แจ้งตอนแก้ไข
     await recordActivity(db, a, "checkin", { refId: date }); // ไม่เก็บเนื้อหา — สร้างตอนอ่านตามกฎซ่อนเช็กอิน
+    await earnTreat(db, a); // เช็กอินครั้งแรกของวัน = ขนม 1 ชิ้น (นับรวมโควตาวันละ 5)
   }
   return date;
 }

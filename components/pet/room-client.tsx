@@ -288,11 +288,11 @@ export function RoomClient({ initial, tz }: { initial: RoomState; tz: string }) 
   );
 
   /* ── กิจกรรมสดของอีกฝ่าย (hug/miss/treat) → แจ้ง behaviors ผ่าน window event "duo-pet" ── */
-  const pendingPetEvents = useRef<{ type: RoomQueueItem["kind"]; target: "me" | "partner" }[]>([]);
+  const pendingPetEvents = useRef<{ type: RoomQueueItem["kind"]; target: "me" | "partner"; food?: RoomQueueItem["food"] }[]>([]);
   const dispatchPetEvents = useCallback(() => {
     const evs = pendingPetEvents.current;
     pendingPetEvents.current = [];
-    for (const { type, target } of evs) window.dispatchEvent(new CustomEvent("duo-pet", { detail: { type, from: "partner", target } }));
+    for (const { type, target, food } of evs) window.dispatchEvent(new CustomEvent("duo-pet", { detail: { type, from: "partner", target, food } }));
   }, []);
 
   /* ── ใช้ state ใหม่จาก server: ตัดสินใจเดินเข้า / เปิดคิว ── */
@@ -304,7 +304,7 @@ export function RoomClient({ initial, tz }: { initial: RoomState; tz: string }) 
       for (const i of next.queue) {
         if (!prevIds.has(i.id) && (i.kind === "hug" || i.kind === "miss" || i.kind === "treat"))
           // target = มุมมองของผู้ดู (core) · ไม่มี = น้องของเรา
-          pendingPetEvents.current.push({ type: i.kind, target: (i as QItem).target === "partner" ? "partner" : "me" });
+          pendingPetEvents.current.push({ type: i.kind, target: (i as QItem).target === "partner" ? "partner" : "me", food: i.food });
       }
       stateRef.current = next;
       setState(next);

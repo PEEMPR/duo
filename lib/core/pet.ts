@@ -12,6 +12,7 @@
 import { and, asc, desc, eq, gte, inArray, lt, or, sql, type AnyColumn } from "drizzle-orm";
 import type { DB } from "../db";
 import { activityFeed, checkins, coupleMembers, couples, events, listItems, milestones, notes, petSeen, users } from "../db/schema";
+import { DEFAULT_FOOD, foodOf, isFoodId, type FoodId } from "../foods";
 import { newId } from "../ids";
 import { notifyPartner } from "../notify";
 import { pokeRoom } from "../realtime/poke";
@@ -40,7 +41,7 @@ export type RoomPet = { userId: string; name: string; character: string | null; 
  * id = id ของกิจกรรม (teaser เช็กอินใช้ `${id}:t` — พอผู้ดูเช็กอินแล้วข้อความจริงเป็น item ใหม่ที่ยังไม่ seen)
  * target = (เฉพาะ treat) น้องตัวไหนได้ขนม มองจากฝั่งผู้ดู: "me" = น้องของเรา, "partner" = น้องของอีกฝ่าย
  */
-export type RoomQueueItem = { id: string; kind: ActivityKind; text: string; teaser: boolean; href: string | null; at: string; seen: boolean; target?: "me" | "partner" };
+export type RoomQueueItem = { id: string; kind: ActivityKind; text: string; teaser: boolean; href: string | null; at: string; seen: boolean; target?: "me" | "partner"; food?: FoodId };
 export type RoomState = {
   today: string;
   room: RoomId;
@@ -84,7 +85,11 @@ export const activityText = {
   milestone: (title: string) => `'${clip(title, 80)}' เสร็จแล้ว! 🎉`,
   hug: () => "ส่งกอดมาให้ 🤗",
   miss: () => "คิดถึงนะ 💗",
-  treat: (target: "me" | "partner") => (target === "partner" ? "ป้อนขนมให้น้อง 🍪" : "ป้อนขนมให้น้องของตัวเอง 🍪"),
+  treat: (target: "me" | "partner", food?: unknown) => {
+    const f = foodOf(food);
+    const what = f.id === "cookie" ? "ขนม" : f.name;
+    return target === "partner" ? `ป้อน${what}ให้น้อง ${f.emoji}` : `ป้อน${what}ให้น้องของตัวเอง ${f.emoji}`;
+  },
 } as const;
 
 /** ข้อความเช็กอินของอีกฝ่าย — สร้างตอนอ่านเท่านั้น · ผู้ดูยังไม่เช็กอิน = teaser */
@@ -332,8 +337,9 @@ async function sendRateLimited(db: DB, a: Actor, kind: "hug" | "miss"): Promise<
 export const sendHug = (db: DB, a: Actor) => sendRateLimited(db, a, "hug");
 export const sendMiss = (db: DB, a: Actor) => sendRateLimited(db, a, "miss");
 
-export async function feedTreat(db: DB, a: Actor, target: "me" | "partner"): Promise<{ ok: boolean; treats: number }> {
+export async function feedTreat(db: DB, a: Actor, target: "me" | "partner", food: FoodId = DEFAULT_FOOD): Promise<{ ok: boolean; treats: number }> {
   if (target !== "me" && target !== "partner") throw new Error("ป้อนขนมได้แค่น้องของเราหรือของอีกฝ่าย");
+  if (!isFoodId(food)) food = DEFAULT_FOOD;
   if (target === "partner") {
     const partner = await db
       .select({ userId: coupleMembers.userId })
@@ -348,7 +354,7 @@ export async function feedTreat(db: DB, a: Actor, target: "me" | "partner"): Pro
     .where(and(eq(users.id, a.userId), sql`${users.treats} > 0`))
     .returning({ treats: users.treats });
   if (!res.length) return { ok: false, treats: await treatsOf(db, a.userId) };
-  await recordActivity(db, a, "treat", { text: activityText.treat(target), meta: { target } });
+  await recordActivity(db, a, "treat", { text: activityText.treat(target, food), meta: { target, food } });
   if (target === "partner") await notifyPet(db, a, "treat");
   return { ok: true, treats: res[0].treats };
 }
@@ -543,6 +549,7 @@ export async function getRoomState(db: DB, a: Actor): Promise<RoomState> {
       let teaser = false;
       let href = activityHref(r.kind, r.refId);
       let target: "me" | "partner" | undefined;
+      let food: FoodId | undefined;
       switch (r.kind) {
         case "checkin":
           if (!pCi) continue; // เช็กอินถูกลบ
@@ -565,10 +572,13 @@ export async function getRoomState(db: DB, a: Actor): Promise<RoomState> {
           if (r.noteTitle == null || r.noteVisibility !== "shared") continue; // ถูกลบ / ส่วนตัว
           text = activityText.note(r.noteTitle, r.noteBody ?? "");
           break;
-        case "treat":
-          target = treatTargetForViewer(parseMeta(r.meta)?.target);
-          text = r.text || activityText.treat(target === "me" ? "partner" : "me");
+        case "treat": {
+          const m = parseMeta(r.meta);
+          target = treatTargetForViewer(m?.target);
+          if (isFoodId(m?.food)) food = m.food;
+          text = r.text || activityText.treat(target === "me" ? "partner" : "me", food);
           break;
+        }
         default: // hug / miss
           text = r.text || activityText[r.kind]();
       }
@@ -581,6 +591,7 @@ export async function getRoomState(db: DB, a: Actor): Promise<RoomState> {
         at: r.createdAt,
         seen: !!(teaser ? r.seenTeaser : r.seen),
         ...(target ? { target } : {}),
+        ...(food ? { food } : {}),
       });
     }
     // อารมณ์จากเช็กอินของอีกฝ่ายเห็นได้เฉพาะเมื่อเราเช็กอินแล้ว
