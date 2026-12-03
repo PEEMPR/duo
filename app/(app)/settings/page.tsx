@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { cookies, headers } from "next/headers";
 import { env } from "cloudflare:workers";
 import { eq } from "drizzle-orm";
@@ -18,7 +19,8 @@ import { CHARACTERS } from "@/lib/characters";
 import { users } from "@/lib/db/schema";
 import { NOTIFY_KINDS, parsePrefs, REMINDER_TIMES } from "@/lib/notify";
 import { getCouple, getMyBirthday } from "@/lib/core";
-import { todayIn } from "@/lib/time";
+import { formatDateTh, formatTime, isoToLocalYmd, todayIn } from "@/lib/time";
+import { APP_BUILT_AT, APP_COMMIT, APP_VERSION } from "@/lib/version";
 import { appTz, db, requireActor } from "@/lib/server";
 import { THEMES } from "@/lib/themes";
 import { cn } from "@/lib/utils";
@@ -292,6 +294,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <form action={logoutAction}>
         <Button variant="outline" className="max-w-full"><LogOut className="shrink-0" /> <span className="truncate">ออกจากระบบ ({user.email})</span></Button>
       </form>
+      <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+        <span>เวอร์ชัน {APP_VERSION}{APP_COMMIT ? ` · ${APP_COMMIT}` : ""}</span>
+        {APP_BUILT_AT && !Number.isNaN(Date.parse(APP_BUILT_AT)) && (
+          <span>· deploy {formatDateTh(isoToLocalYmd(APP_BUILT_AT, actor.tz), { day: "numeric", month: "short", year: "numeric" })} {formatTime(APP_BUILT_AT, actor.tz)}</span>
+        )}
+        <Link href="/whats-new" className="text-primary underline-offset-4 hover:underline">มีอะไรใหม่ →</Link>
+      </p>
     </div>
   );
 }
