@@ -483,18 +483,18 @@ export function RoomClient({ initial, tz }: { initial: RoomState; tz: string }) 
           <RoomScene room={state.room} />
         </div>
 
-        {/* น้องของฉัน: ครึ่งซ้ายของพื้น (y ≈ 380–500) */}
-        <div className="absolute bottom-[3%] left-[6%] aspect-square w-[32%]">
-          <PetButton pet={me} behavior={myBehavior} label="น้องของฉัน" title="น้องของฉัน" />
+        {/* น้องของฉัน: ครึ่งขวาของพื้น (y ≈ 380–500) · หันซ้ายเข้าหาอีกตัว */}
+        <div className="absolute right-[6%] bottom-[3%] aspect-square w-[32%]">
+          <PetButton pet={me} behavior={myBehavior} flip label="น้องของฉัน" title="น้องของฉัน" />
         </div>
         <div className="absolute top-[4%] left-[3%] w-[60%]">
           <MemoryBubble memory={state.memory} onSeen={queueSeen} />
         </div>
 
-        {/* น้องของอีกฝ่าย: ครึ่งขวา · เดินเข้าจากขอบขวา */}
+        {/* น้องของอีกฝ่าย: ครึ่งซ้าย · เดินเข้าจากขอบซ้าย */}
         {showPartner && partner && (
           <div
-            className={cn("absolute right-[6%] bottom-[3%] aspect-square w-[32%]", phase === "walking" && !reduced && "pet-walk-in")}
+            className={cn("absolute bottom-[3%] left-[6%] aspect-square w-[32%]", phase === "walking" && !reduced && "pet-walk-in")}
             onAnimationEnd={(e) => {
               if (e.target === e.currentTarget) arrive();
             }}
@@ -503,7 +503,6 @@ export function RoomClient({ initial, tz }: { initial: RoomState; tz: string }) 
               <PetButton
                 pet={partner}
                 behavior={partnerBehavior}
-                flip
                 title={`น้องของ ${partnerName}`}
                 label={state.queue.length ? `น้องของ ${partnerName} — แตะเพื่อฟังเรื่องวันนี้อีกครั้ง` : `น้องของ ${partnerName}`}
                 onTap={replay}
@@ -513,7 +512,7 @@ export function RoomClient({ initial, tz }: { initial: RoomState; tz: string }) 
         )}
 
         {showPartner && phase === "here" && queue && state.queue.length > 0 && (
-          <div className="absolute right-[3%] bottom-[33%] w-[78%] max-w-[22rem]">
+          <div className="absolute bottom-[33%] left-[3%] w-[78%] max-w-[22rem]">
             <SpeechQueue
               key={queue.key}
               items={state.queue}

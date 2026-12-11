@@ -184,7 +184,7 @@ export function SpeechQueue({
       {/* หางลูกโป่ง ชี้ลงหาน้อง (ฝั่งขวา) */}
       <span
         aria-hidden
-        className="absolute -bottom-2 right-[22%] size-4 rotate-45 border-r border-b bg-card"
+        className="absolute -bottom-2 left-[22%] size-4 rotate-45 border-r border-b bg-card"
       />
     </div>
   );

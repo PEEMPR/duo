@@ -53,7 +53,7 @@ with sync_playwright() as p:
 
     # 3) คิดถึง: หัวใจลอยจากน้องเราไปหาอีกตัว
     a.click("button:has-text('คิดถึง')"); time.sleep(0.7)
-    fly = me.locator(".pet-b-fly-r")
+    fly = me.locator(".pet-b-fly-l")
     chk("flying heart from my pet (to the right)", fly.count() == 1)
     if fly.count():
         fx = fly.bounding_box(); chk("heart mid-flight between pets", fx and bx1["x"] + bx1["width"] * 0.5 < fx["x"] + fx["width"] / 2 < bx2["x"] + bx2["width"] * 0.9, fx)

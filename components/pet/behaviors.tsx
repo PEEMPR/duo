@@ -164,7 +164,7 @@ export function usePetBehavior(pet: RoomPet, opts?: PetBehaviorOptions): PetBeha
       } else if (d.type === "miss") {
         const peer = active(other(d.from));
         if (role === d.from) {
-          if (peer) play({ cls: l.asleep ? "" : "pet-b-hop", hearts: l.reduced, fly: role === "me" ? "r" : "l", ms: 1900 });
+          if (peer) play({ cls: l.asleep ? "" : "pet-b-hop", hearts: l.reduced, fly: role === "me" ? "l" : "r", ms: 1900 });
           else play({ cls: l.asleep ? "" : "pet-b-hop", hearts: true, ms: 2400 });
         } else if (peer) {
           // หัวใจไปถึงแล้ว → อีกตัวดีใจ (ไม่ปลุกถ้าหลับอยู่)

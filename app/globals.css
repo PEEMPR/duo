@@ -131,7 +131,7 @@
 
 /* pet room ───── ห้องของน้อง (components/pet/room-client.tsx, speech-queue.tsx) ───── */
 @keyframes pet-walk-in {
-  from { transform: translateX(130%); }
+  from { transform: translateX(-130%); }
   to { transform: translateX(0); }
 }
 @keyframes pet-bob {
@@ -154,7 +154,7 @@
 .pet-bob { animation: pet-bob 0.45s ease-in-out infinite; }
 .pet-blink { animation: pet-blink 4s infinite; transform-origin: center; transform-box: fill-box; }
 .pet-caret { animation: pet-caret 0.9s steps(1) infinite; }
-.pet-bubble-in { animation: pet-bubble-in 0.22s ease-out both; transform-origin: bottom right; }
+.pet-bubble-in { animation: pet-bubble-in 0.22s ease-out both; transform-origin: bottom left; }
 @media (prefers-reduced-motion: reduce) {
   .pet-walk-in, .pet-bob, .pet-blink, .pet-caret, .pet-bubble-in { animation: none; }
 }
@@ -191,16 +191,16 @@
 .pet-b-chomp { animation: pet-b-chomp 1.2s ease-in-out; }
 .pet-b-sit { animation: pet-b-sit 5s ease-in-out; }
 
-/* two pets: me sits on the left, partner on the right */
-.pet-b-me.pet-b-run { transform: translateX(55%); }
+/* two pets: me sits on the right, partner on the left */
+.pet-b-me.pet-b-run { transform: translateX(-55%); }
 .pet-b-partner.pet-b-run { transform: none; }
-.pet-b-me.pet-b-meet { transform: translateX(22%); }
-.pet-b-partner.pet-b-meet { transform: translateX(-22%); }
-.pet-b-me.pet-b-face { transform: rotate(7deg) translateX(4%); }
-.pet-b-partner.pet-b-face { transform: rotate(-7deg) translateX(-4%); }
+.pet-b-me.pet-b-meet { transform: translateX(-22%); }
+.pet-b-partner.pet-b-meet { transform: translateX(22%); }
+.pet-b-me.pet-b-face { transform: rotate(-7deg) translateX(-4%); }
+.pet-b-partner.pet-b-face { transform: rotate(7deg) translateX(4%); }
 /* hug: เดินเข้าหากัน (translate + transition) แล้วกระโดดพร้อมกัน 2 ที (transform animation) */
-.pet-b-me.pet-b-hug { translate: 34% 0; animation: pet-b-hop2 1.2s ease-in-out 0.75s; }
-.pet-b-partner.pet-b-hug { translate: -34% 0; animation: pet-b-hop2 1.2s ease-in-out 0.75s; }
+.pet-b-me.pet-b-hug { translate: -34% 0; animation: pet-b-hop2 1.2s ease-in-out 0.75s; }
+.pet-b-partner.pet-b-hug { translate: 34% 0; animation: pet-b-hop2 1.2s ease-in-out 0.75s; }
 
 /* overlay: floating hearts / cookie */
 .pet-b-fx { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
