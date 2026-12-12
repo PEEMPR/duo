@@ -199,8 +199,8 @@
 .pet-b-me.pet-b-face { transform: rotate(-7deg) translateX(-4%); }
 .pet-b-partner.pet-b-face { transform: rotate(7deg) translateX(4%); }
 /* hug: เดินเข้าหากัน (translate + transition) แล้วกระโดดพร้อมกัน 2 ที (transform animation) */
-.pet-b-me.pet-b-hug { translate: -34% 0; animation: pet-b-hop2 1.2s ease-in-out 0.75s; }
-.pet-b-partner.pet-b-hug { translate: 34% 0; animation: pet-b-hop2 1.2s ease-in-out 0.75s; }
+.pet-b-me.pet-b-hug { translate: -55% 0; animation: pet-b-hop2 1.2s ease-in-out 0.75s; }
+.pet-b-partner.pet-b-hug { translate: 55% 0; animation: pet-b-hop2 1.2s ease-in-out 0.75s; }
 
 /* overlay: floating hearts / cookie */
 .pet-b-fx { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
