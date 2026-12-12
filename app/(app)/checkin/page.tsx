@@ -80,6 +80,8 @@ export default async function CheckinPage() {
                     </span>
                     {d.partnerHidden && <span className="text-xs text-muted-foreground">{partnerName}ตอบแล้ว — เช็กอินเพื่อดู</span>}
                   </div>
+                  {d.mine?.need && <p className="ml-23 text-xs"><span className="text-muted-foreground">คุณ อยากได้:</span> {d.mine.need}</p>}
+                  {d.mine?.gratitude && <p className="ml-23 text-xs"><span className="text-muted-foreground">คุณ ขอบคุณ:</span> {d.mine.gratitude}</p>}
                   {d.partner?.need && <p className="ml-23 text-xs"><span className="text-muted-foreground">{partnerName} อยากได้:</span> {d.partner.need}</p>}
                   {d.partner?.gratitude && <p className="ml-23 text-xs"><span className="text-muted-foreground">{partnerName} ขอบคุณ:</span> {d.partner.gratitude}</p>}
                 </li>
