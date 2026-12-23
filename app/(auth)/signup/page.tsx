@@ -27,7 +27,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
         />
         <p className="text-center text-sm text-muted-foreground">
           มีบัญชีแล้ว?{" "}
-          <Link className="text-primary underline-offset-4 hover:underline" href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"}>
+          <Link className="font-medium text-primary underline underline-offset-4 hover:decoration-2" href={next ? `/login?next=${encodeURIComponent(next)}` : "/login"}>
             เข้าสู่ระบบ
           </Link>
         </p>

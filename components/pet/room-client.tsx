@@ -181,7 +181,7 @@ function RoomPicker({ room, onPick, open, onOpenChange, highlight }: { room: Roo
         aria-expanded={open}
         aria-controls={menuId}
         onClick={() => setOpen((o) => !o)}
-        className={cn("flex size-11 items-center justify-center rounded-full border bg-background/80 text-foreground shadow-sm backdrop-blur outline-none hover:bg-background focus-visible:ring-2 focus-visible:ring-ring", highlight && "ring-2 ring-primary ring-offset-2 ring-offset-background")}
+        className={cn("flex size-11 items-center justify-center rounded-full border border-card-foreground/25 bg-card text-card-foreground shadow-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring", highlight && "ring-2 ring-primary ring-offset-2 ring-offset-background")}
       >
         <Palette className="size-5" aria-hidden />
       </button>
@@ -208,7 +208,7 @@ function RoomPicker({ room, onPick, open, onOpenChange, highlight }: { room: Roo
                 <span
                   aria-hidden
                   className={cn("size-6 shrink-0 rounded-full border", selected && "ring-2 ring-primary ring-offset-1 ring-offset-background")}
-                  style={{ background: `linear-gradient(135deg, ${meta.swatch[0]}, ${meta.swatch[1]})` }}
+                  style={{ background: `linear-gradient(135deg, ${meta.swatch[0]} 50%, ${meta.swatch[1]} 50%)` }}
                 />
                 <span className="flex-1 text-left">{meta.label}</span>
                 {selected && <span aria-hidden className="text-primary">✓</span>}
@@ -541,7 +541,7 @@ export function RoomClient({ initial, tz }: { initial: RoomState; tz: string }) 
       {/* สถานะอีกฝ่าย */}
       {!partner ? (
         <p className="text-center text-sm text-muted-foreground">
-          <Link href="/settings" className="underline-offset-4 hover:underline">
+          <Link href="/settings" className="underline underline-offset-4 hover:decoration-2">
             ชวนอีกฝ่ายเข้าคู่ในตั้งค่า
           </Link>
         </p>

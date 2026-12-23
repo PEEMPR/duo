@@ -23,7 +23,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         />
         <p className="text-center text-sm text-muted-foreground">
           ยังไม่มีบัญชี?{" "}
-          <Link className="text-primary underline-offset-4 hover:underline" href={next ? `/signup?next=${encodeURIComponent(next)}` : "/signup"}>
+          <Link className="font-medium text-primary underline underline-offset-4 hover:decoration-2" href={next ? `/signup?next=${encodeURIComponent(next)}` : "/signup"}>
             สมัครสมาชิก
           </Link>
         </p>

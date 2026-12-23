@@ -9,7 +9,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
     <main className="flex min-h-dvh items-center justify-center px-5 py-10">
       <div className="w-full max-w-sm">
         <Link href="/" className="mb-6 flex items-center justify-center gap-2 text-lg font-semibold">
-          <Heart className="size-5 fill-primary text-primary" /> Duo
+          <Heart className="size-5 fill-pop text-pop" /> Duo
         </Link>
         {children}
       </div>

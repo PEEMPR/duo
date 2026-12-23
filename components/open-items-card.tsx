@@ -26,7 +26,7 @@ export function OpenItemsCard({ items, showLink = true, className }: { items: Op
                 <form action={toggleItemAction}>
                   <input type="hidden" name="id" value={i.id} />
                   <input type="hidden" name="done" value="1" />
-                  <button className="flex size-8 items-center justify-center text-muted-foreground hover:text-primary" aria-label={`ทำเสร็จแล้ว: ${i.text}`}><Circle className="size-4" /></button>
+                  <button className="flex size-11 items-center justify-center text-muted-foreground hover:text-primary" aria-label={`ทำเสร็จแล้ว: ${i.text}`}><Circle className="size-4" /></button>
                 </form>
                 <span className="min-w-0 truncate">{i.text}</span>
                 <Link href={`/lists/${i.listId}`} className="ml-auto shrink-0"><Badge variant="outline">{i.listName}</Badge></Link>

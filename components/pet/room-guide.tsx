@@ -166,7 +166,7 @@ export function RoomHelp({ open, onOpenChange, onRestart }: { open: boolean; onO
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => onOpenChange(!open)}
-        className="flex size-11 items-center justify-center rounded-full border bg-background/80 text-foreground shadow-sm backdrop-blur outline-none hover:bg-background focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex size-11 items-center justify-center rounded-full border border-card-foreground/25 bg-card text-card-foreground shadow-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
       >
         <CircleHelp className="size-5" aria-hidden />
       </button>

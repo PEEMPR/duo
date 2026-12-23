@@ -7,7 +7,7 @@ import { z } from "zod";
 import type { DB } from "../db";
 import { checkins, coupleMembers, couples, events, listItems, lists, milestones, notes, plans, users } from "../db/schema";
 import { newId, newInviteCode } from "../ids";
-import { isThemeId } from "../themes";
+import { DEFAULT_THEME, isThemeId } from "../themes";
 import { notifyPartner } from "../notify";
 import { normalizeRemindBefore, remindBeforeLabel, type RemindBefore } from "../reminders";
 import { listBirthdays } from "./birthday";
@@ -45,7 +45,7 @@ export async function createCouple(db: DB, userId: string, input: { name: string
   if (existing) return existing.coupleId;
   const id = newId();
   await db.batch([
-    db.insert(couples).values({ id, name: input.name.trim() || "เราสองคน", anniversary: input.anniversary || null, inviteCode: newInviteCode() }),
+    db.insert(couples).values({ id, name: input.name.trim() || "เราสองคน", anniversary: input.anniversary || null, inviteCode: newInviteCode(), theme: DEFAULT_THEME }),
     db.insert(coupleMembers).values({ coupleId: id, userId }),
   ]);
   await seedDefaults(db, { userId, coupleId: id });

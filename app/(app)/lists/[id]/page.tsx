@@ -1,11 +1,11 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Circle, Trash2, Users } from "lucide-react";
+import { CheckCircle2, Circle, Trash2, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { BackButton } from "@/components/page-header";
 import { SubmitButton } from "@/components/submit-button";
 import { addItemAction, deleteItemAction, deleteListAction, toggleItemAction } from "@/app/actions";
 import { getCouple, getListWithItems, NotFoundError } from "@/lib/core";
@@ -26,7 +26,7 @@ export default async function ListPage({ params }: { params: Promise<{ id: strin
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center gap-2">
-        <Button asChild variant="ghost" size="icon"><Link href="/lists" aria-label="กลับ"><ArrowLeft /></Link></Button>
+        <BackButton href="/lists" label="กลับไปหน้ารายการ" />
         <h1 className="flex-1 truncate text-2xl font-semibold">{list.name}</h1>
         <form action={deleteListAction}>
           <input type="hidden" name="id" value={list.id} />
@@ -38,13 +38,13 @@ export default async function ListPage({ params }: { params: Promise<{ id: strin
         <CardContent>
           <form action={addItemAction} className="flex flex-col gap-2 sm:flex-row">
             <input type="hidden" name="listId" value={list.id} />
-            <Input name="text" placeholder="เพิ่มรายการ..." required className="flex-1" />
+            <Input name="text" placeholder="เพิ่มรายการ..." required className="shrink-0 sm:w-auto sm:flex-1 sm:shrink" />
             <Select
               name="assigneeId"
               defaultValue=""
               aria-label="มอบหมายให้"
               icon={<Users />}
-              className="sm:h-9 sm:w-40"
+              className="sm:w-40"
               options={[{ value: "", label: "ไม่ระบุคน" }, ...couple.members.map((m) => ({ value: m.id, label: m.name }))]}
             />
             <Input name="dueDate" type="date" className="sm:w-40" />
@@ -61,7 +61,7 @@ export default async function ListPage({ params }: { params: Promise<{ id: strin
               <input type="hidden" name="id" value={it.id} />
               <input type="hidden" name="done" value={it.done ? "0" : "1"} />
               <button aria-label={it.done ? "ยกเลิกเสร็จ" : "ทำเสร็จแล้ว"} className="flex">
-                {it.done ? <CheckCircle2 className="size-5 text-emerald-600" /> : <Circle className="size-5 text-muted-foreground hover:text-primary" />}
+                {it.done ? <CheckCircle2 className="size-5 text-success" /> : <Circle className="size-5 text-muted-foreground hover:text-primary" />}
               </button>
             </form>
             <span className={cn("min-w-0 flex-1 truncate text-sm", it.done && "text-muted-foreground line-through")}>{it.text}</span>

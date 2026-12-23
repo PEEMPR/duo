@@ -33,7 +33,7 @@ export default async function PlansPage() {
             const done = p.milestones.filter((m) => m.done).length;
             return (
               <Card key={p.id} className={cn(p.status === "done" && "opacity-70")}>
-                <CardHeader>
+                <CardHeader className="flex-wrap">
                   <div className="min-w-0">
                     <CardTitle className="text-base">{p.title}</CardTitle>
                     <CardDescription className="mt-1.5 flex flex-wrap items-center gap-2">
@@ -68,7 +68,7 @@ export default async function PlansPage() {
                               <input type="hidden" name="id" value={m.id} />
                               <input type="hidden" name="done" value={m.done ? "0" : "1"} />
                               <button className="flex" aria-label="สลับสถานะ">
-                                {m.done ? <CheckCircle2 className="size-4 text-emerald-600" /> : <Circle className="size-4 text-muted-foreground hover:text-primary" />}
+                                {m.done ? <CheckCircle2 className="size-4 text-success" /> : <Circle className="size-4 text-muted-foreground hover:text-primary" />}
                               </button>
                             </form>
                             <span className={cn(m.done && "text-muted-foreground line-through")}>{m.title}</span>
@@ -80,7 +80,7 @@ export default async function PlansPage() {
                   )}
                   <form action={addMilestoneAction} className="flex gap-2">
                     <input type="hidden" name="planId" value={p.id} />
-                    <Input name="title" placeholder="เพิ่ม milestone..." className="h-8 text-sm" required />
+                    <Input name="title" placeholder="เพิ่ม milestone..." className="h-9 text-sm" required />
                     <Button size="sm" variant="secondary" aria-label="เพิ่ม"><Plus /></Button>
                   </form>
                 </CardContent>

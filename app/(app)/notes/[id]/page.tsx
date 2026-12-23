@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Check, Lock, Trash2, Users } from "lucide-react";
+import { Check, Lock, Trash2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BackButton } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,9 +26,9 @@ export default async function NotePage({ params, searchParams }: { params: Promi
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-2">
-        <Button asChild variant="ghost" size="icon"><Link href="/notes" aria-label="กลับ"><ArrowLeft /></Link></Button>
+        <BackButton href="/notes" label="กลับไปหน้าบันทึก" />
         <h1 className="flex-1 text-xl font-semibold">{isNew ? "บันทึกใหม่" : "แก้ไขบันทึก"}</h1>
-        {saved && <span className="flex items-center gap-1 text-sm text-emerald-600"><Check className="size-4" /> บันทึกแล้ว</span>}
+        {saved && <span className="flex items-center gap-1 text-sm text-success"><Check className="size-4" /> บันทึกแล้ว</span>}
       </div>
       <Card>
         <CardContent>

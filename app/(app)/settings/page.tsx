@@ -77,7 +77,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </form>
             <form action={changeEmailAction} className="flex flex-col gap-3 border-t pt-4">
               {emailErr && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{emailErr}</p>}
-              {sp.email && !emailErr && <p className="flex items-center gap-1 text-sm text-emerald-600"><Check className="size-4" /> เปลี่ยนอีเมลแล้ว</p>}
+              {sp.email && !emailErr && <p className="flex items-center gap-1 text-sm text-success"><Check className="size-4" /> เปลี่ยนอีเมลแล้ว</p>}
               <div className="flex flex-col gap-2">
                 <Label htmlFor="newEmail">อีเมลใหม่</Label>
                 <Input id="newEmail" name="newEmail" type="email" required maxLength={254} autoComplete="email" />
@@ -90,7 +90,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </form>
             <form action={updateBirthdayAction} className="flex flex-col gap-3 border-t pt-4">
               {bdayErr && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{bdayErr}</p>}
-              {sp.bday && !bdayErr && <p className="flex items-center gap-1 text-sm text-emerald-600"><Check className="size-4" /> บันทึกวันเกิดแล้ว</p>}
+              {sp.bday && !bdayErr && <p className="flex items-center gap-1 text-sm text-success"><Check className="size-4" /> บันทึกวันเกิดแล้ว</p>}
               <div className="flex flex-col gap-2">
                 <Label htmlFor="birthday">วันเกิด</Label>
                 <Input id="birthday" name="birthday" type="date" defaultValue={myBday.birthday ?? ""} max={todayIn(appTz())} autoComplete="bday" />
@@ -150,7 +150,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </CardHeader>
           <CardContent>
             <form action={updatePetSettingsAction} className="flex flex-col gap-3">
-              {sp.pet === "1" && <p className="flex items-center gap-1 text-sm text-emerald-600"><Check className="size-4" /> บันทึกแล้ว</p>}
+              {sp.pet === "1" && <p className="flex items-center gap-1 text-sm text-success"><Check className="size-4" /> บันทึกแล้ว</p>}
               <label className="flex items-start gap-2 text-sm">
                 <input type="checkbox" name="petCorner" defaultChecked={me.petCorner} className="mt-0.5 size-4 accent-primary" />
                 <span>โชว์น้องตัวเล็กมุมจอ</span>
@@ -202,7 +202,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <CardDescription>เปลี่ยนแล้วทั้งสองคนจะเห็นธีมเดียวกัน</CardDescription>
           </CardHeader>
           <CardContent>
-            <form action={updateThemeAction} className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            <form action={updateThemeAction} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {THEMES.map((t) => {
                 const active = couple.theme === t.id;
                 return (
@@ -299,7 +299,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         {APP_BUILT_AT && !Number.isNaN(Date.parse(APP_BUILT_AT)) && (
           <span>· deploy {formatDateTh(isoToLocalYmd(APP_BUILT_AT, actor.tz), { day: "numeric", month: "short", year: "numeric" })} {formatTime(APP_BUILT_AT, actor.tz)}</span>
         )}
-        <Link href="/whats-new" className="text-primary underline-offset-4 hover:underline">มีอะไรใหม่ →</Link>
+        <Link href="/whats-new" className="font-medium text-primary underline underline-offset-4 hover:decoration-2">มีอะไรใหม่ →</Link>
       </p>
     </div>
   );

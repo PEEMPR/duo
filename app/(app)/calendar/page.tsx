@@ -174,7 +174,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
               <form id="cal-form" action={createEventAction} className="flex scroll-mt-4 flex-col gap-3">
                 {sp.err && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{KNOWN_ERRORS.has(sp.err) ? sp.err : FALLBACK_ERROR}</p>}
                 <div className="flex flex-col gap-2"><Label htmlFor="title">ชื่อนัด</Label><Input id="title" name="title" required placeholder="เช่น ดินเนอร์ครบรอบ" /></div>
-                <div className="grid grid-cols-2 gap-3 [&>*]:min-w-0">
+                <div className="grid grid-cols-[1.3fr_1fr] gap-3 [&>*]:min-w-0">
                   <div className="flex flex-col gap-2"><Label htmlFor="date">วันเริ่ม</Label><Input id="date" name="date" type="date" defaultValue={selected} required /></div>
                   <div className="flex flex-col gap-2"><Label htmlFor="time">เวลาเริ่ม</Label><Input id="time" name="time" type="time" /></div>
                   <div className="flex flex-col gap-2"><Label htmlFor="endDate">วันสิ้นสุด</Label><Input id="endDate" name="endDate" type="date" /></div>

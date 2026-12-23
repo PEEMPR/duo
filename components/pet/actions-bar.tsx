@@ -11,7 +11,7 @@ type Kind = "hug" | "miss" | "treat";
 type Target = "me" | "partner";
 
 const btn =
-  "relative flex min-h-14 flex-1 touch-manipulation flex-col items-center justify-center gap-1 rounded-2xl border bg-card px-2 py-2 text-sm font-medium shadow-sm outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-card";
+  "relative flex min-h-14 flex-1 touch-manipulation flex-col items-center justify-center gap-1 rounded-[1.125rem] bg-card px-2 py-2 text-sm font-semibold text-card-foreground shadow-paper-sm outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-card";
 
 export function ActionsBar({ state, onChange }: { state: RoomState; onChange: Dispatch<SetStateAction<RoomState>> }) {
   const [pending, setPending] = useState(false);

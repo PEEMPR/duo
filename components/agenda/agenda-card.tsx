@@ -271,7 +271,7 @@ function Shell({ isPage, headerLink, children }: { isPage: boolean; headerLink: 
     <Card className="min-w-0">
       <CardHeader>
         <CardTitle><CalendarHeart className="size-4 text-primary" /> กิจกรรมของเรา</CardTitle>
-        <Link href={headerLink.href} className="text-sm text-primary underline-offset-4 hover:underline">{headerLink.label}</Link>
+        <Link href={headerLink.href} className="text-sm font-medium text-primary underline underline-offset-4 hover:decoration-2">{headerLink.label}</Link>
       </CardHeader>
       <CardContent className="flex min-w-0 flex-col gap-3">{children}</CardContent>
     </Card>

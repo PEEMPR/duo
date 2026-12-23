@@ -7,7 +7,7 @@ import { hasNewForViewer } from "@/lib/core/pet-corner";
 import { couples, users } from "@/lib/db/schema";
 import { db, requireActor } from "@/lib/server";
 import type { Viewport } from "next";
-import { THEMES, isThemeId } from "@/lib/themes";
+import { DEFAULT_THEME, THEMES, isThemeId } from "@/lib/themes";
 
 // ทุกหน้าอ่าน cookie/ข้อมูลสด ห้าม prerender
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 export async function generateViewport(): Promise<Viewport> {
   const { actor } = await requireActor();
   const row = await db().select({ theme: couples.theme }).from(couples).where(eq(couples.id, actor.coupleId)).get();
-  const theme = THEMES.find((t) => t.id === row?.theme) ?? THEMES[0];
+  const theme = THEMES.find((t) => t.id === row?.theme) ?? THEMES.find((t) => t.id === DEFAULT_THEME)!;
   return { themeColor: theme.themeColor };
 }
 
@@ -29,19 +29,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   ]);
   const petCorner = me?.petCorner ?? true;
   const hasNew = petCorner && hasNewRaw;
-  const theme = isThemeId(couple.theme) ? couple.theme : "rose";
+  const theme = isThemeId(couple.theme) ? couple.theme : DEFAULT_THEME;
   return (
     <div className={`theme-${theme} flex min-h-dvh bg-background text-foreground`} data-theme-preset={theme}>
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-6 border-r bg-card/50 p-4 md:flex">
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-6 bg-card shadow-[5px_0_0_var(--edge)] p-4 md:flex">
         <div className="flex items-center gap-2 px-2 pt-2 font-semibold">
-          <Heart className="size-5 fill-primary text-primary" />
+          <Heart className="size-5 fill-pop text-pop" />
           <span className="truncate">{couple.name}</span>
         </div>
         <SideNav />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center gap-2 border-b bg-background/90 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur md:hidden">
-          <Heart className="size-5 fill-primary text-primary" />
+        <header className="sticky top-0 z-30 flex items-center gap-2 bg-background/95 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur md:hidden">
+          <Heart className="size-5 fill-pop text-pop" />
           <span className="truncate font-semibold">{couple.name}</span>
           <MobileHeaderLinks />
         </header>

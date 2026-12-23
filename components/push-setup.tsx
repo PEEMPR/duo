@@ -88,7 +88,7 @@ export function PushSetup({ vapidPublicKey }: { vapidPublicKey: string | null })
       )}
       {state === "on" && (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="flex items-center gap-1.5 text-sm font-medium text-emerald-600"><BellRing className="size-4" /> เปิดอยู่บนเครื่องนี้</span>
+          <span className="flex items-center gap-1.5 text-sm font-medium text-success"><BellRing className="size-4" /> เปิดอยู่บนเครื่องนี้</span>
           <Button variant="secondary" size="sm" onClick={test} disabled={pending}><Send /> ส่งทดสอบ</Button>
           <Button variant="ghost" size="sm" onClick={disable} disabled={pending}><BellOff /> ปิดบนเครื่องนี้</Button>
         </div>

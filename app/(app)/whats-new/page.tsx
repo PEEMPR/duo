@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Sparkles } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/page-header";
@@ -11,8 +10,7 @@ export default async function WhatsNewPage() {
   const sections = parseChangelog(changelog);
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="มีอะไรใหม่" description={`เวอร์ชันที่ใช้อยู่: ${APP_VERSION}`} />
-      <Link href="/settings" className="text-sm text-primary underline-offset-4 hover:underline">← ตั้งค่า</Link>
+      <PageHeader back={{ href: "/settings", label: "กลับหน้าตั้งค่า" }} title="มีอะไรใหม่" description={`เวอร์ชันที่ใช้อยู่: ${APP_VERSION}`} />
       {sections.map((s, i) => (
         <Card key={s.title}>
           <CardHeader>

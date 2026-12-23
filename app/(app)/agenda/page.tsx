@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { AgendaCard } from "@/components/agenda/agenda-card";
 import { filterQuery, parseFilter } from "@/components/agenda/filters";
 import { PageHeader } from "@/components/page-header";
@@ -15,9 +14,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   const initial = await listAgendaPage(db(), actor, filterQuery(filter, today)).catch(() => null);
   return (
     <div>
-      <PageHeader title="กิจกรรมของเรา">
-        <Link href="/dashboard" className="text-sm text-primary underline-offset-4 hover:underline">← ภาพรวม</Link>
-      </PageHeader>
+      <PageHeader title="กิจกรรมของเรา" back={{ href: "/dashboard", label: "กลับหน้าแรก" }} />
       <AgendaCard variant="page" initial={initial} initialFilter={filter} today={today} tz={tz} />
     </div>
   );

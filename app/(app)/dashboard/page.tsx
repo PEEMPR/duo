@@ -42,7 +42,7 @@ export default async function Dashboard() {
         {!s.couple.partner && (
           <p className="mt-2 text-sm">
             ยังไม่มีอีกฝ่ายในพื้นที่นี้ —{" "}
-            <Link href="/settings" className="text-primary underline-offset-4 hover:underline">ส่งโค้ดเชิญ</Link>
+            <Link href="/settings" className="font-medium text-primary underline underline-offset-4 hover:decoration-2">ส่งโค้ดเชิญ</Link>
           </p>
         )}
       </div>
@@ -126,7 +126,7 @@ export default async function Dashboard() {
 function Status({ label, done }: { label: string; done: boolean }) {
   return (
     <div className="flex items-center gap-2 rounded-lg border px-3 py-2">
-      {done ? <CheckCircle2 className="size-4 text-emerald-600" /> : <Circle className="size-4 text-muted-foreground" />}
+      {done ? <CheckCircle2 className="size-4 text-success" /> : <Circle className="size-4 text-muted-foreground" />}
       <span className="truncate">{label}</span>
       <span className="ml-auto text-xs text-muted-foreground">{done ? "แล้ว" : "ยัง"}</span>
     </div>

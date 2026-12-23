@@ -616,8 +616,8 @@ export function Select({
         className={cn(
           "relative flex w-full min-w-0 items-center gap-2.5 rounded-xl border border-input bg-muted px-3.5 text-left text-base outline-none transition-[color,box-shadow,border-color] md:text-sm",
           size === "compact"
-            ? "h-9 gap-1.5 px-2.5 text-sm md:text-sm before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']"
-            : "h-12",
+            ? "h-9 gap-1.5 rounded-lg px-2.5 text-sm md:text-sm before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']"
+            : "h-11",
           "hover:border-ring/50 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
           "data-[state=open]:border-primary data-[state=open]:shadow-[inset_0_0_0_1px_var(--primary)]",
           "disabled:cursor-not-allowed disabled:opacity-45",

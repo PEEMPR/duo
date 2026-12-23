@@ -4,7 +4,7 @@
 @custom-variant dark (&:where(.dark, .dark *, .theme-midnight, .theme-midnight *));
 
 @theme inline {
-  --font-sans: "IBM Plex Sans Thai", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Mali", "Noto Sans Thai", ui-sans-serif, system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -20,6 +20,19 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  /* บ้านของน้อง: กระดาษโน้ต สีเด่นของธีม พื้นไม้ บัวผนัง */
+  --color-note: var(--note);
+  --color-note-foreground: var(--note-foreground);
+  --color-pop: var(--pop);
+  --color-pop-deep: var(--pop-deep);
+  --color-pop-foreground: var(--pop-foreground);
+  --color-floor: var(--floor);
+  --color-floor-line: var(--floor-line);
+  --color-floor-foreground: var(--floor-foreground);
+  --color-trim: var(--trim);
+  --shadow-paper: 0 5px 0 var(--edge);
+  --shadow-paper-sm: 0 3px 0 var(--edge);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -29,48 +42,66 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* โทนอบอุ่น: กุหลาบ + ครีม */
+/* ───── บ้านของน้อง (rev 2) ─────
+   background = ผนัง · card = กระดาษ · muted = ช่องกรอก · primary = หมึก · pop = สีเด่น (พรม/ม่าน) · pop-deep = pop ที่วางตัวอักษรขาวได้
+   ค่าสีของทุกธีมอยู่ตรงนี้ที่เดียว · :root = ฟ้ายามเช้า ใช้กับหน้าก่อนล็อกอินด้วย */
 :root {
-  --radius: 0.875rem;
-  --background: oklch(0.985 0.006 20);
-  --foreground: oklch(0.24 0.02 15);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.24 0.02 15);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.24 0.02 15);
-  --primary: oklch(0.62 0.17 12);
-  --primary-foreground: oklch(0.99 0.005 15);
-  --secondary: oklch(0.95 0.025 20);
-  --secondary-foreground: oklch(0.35 0.06 15);
-  --muted: oklch(0.96 0.01 20);
-  --muted-foreground: oklch(0.52 0.025 15);
-  --accent: oklch(0.94 0.035 15);
-  --accent-foreground: oklch(0.35 0.08 12);
-  --destructive: oklch(0.58 0.22 27);
-  --border: oklch(0.91 0.015 20);
-  --input: oklch(0.91 0.015 20);
-  --ring: oklch(0.62 0.17 12);
+  --radius: 0.75rem;
 }
-
-.dark {
-  --background: oklch(0.18 0.015 15);
-  --foreground: oklch(0.96 0.01 20);
-  --card: oklch(0.22 0.018 15);
-  --card-foreground: oklch(0.96 0.01 20);
-  --popover: oklch(0.22 0.018 15);
-  --popover-foreground: oklch(0.96 0.01 20);
-  --primary: oklch(0.7 0.15 12);
-  --primary-foreground: oklch(0.18 0.015 15);
-  --secondary: oklch(0.28 0.025 15);
-  --secondary-foreground: oklch(0.96 0.01 20);
-  --muted: oklch(0.27 0.02 15);
-  --muted-foreground: oklch(0.72 0.02 15);
-  --accent: oklch(0.3 0.04 12);
-  --accent-foreground: oklch(0.96 0.01 20);
-  --destructive: oklch(0.65 0.2 27);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.7 0.15 12);
+:root, .theme-sky {
+  --background: #bfe0ea; --foreground: #2b2a4a; --card: #ffffff; --card-foreground: #2b2a4a;
+  --popover: #ffffff; --popover-foreground: #2b2a4a; --primary: #2b2a4a; --primary-foreground: #ffffff;
+  --secondary: #d3e8ef; --secondary-foreground: #2b2a4a; --muted: #e4f2f6; --muted-foreground: #4e4e6d;
+  --accent: #d3e8ef; --accent-foreground: #2b2a4a; --destructive: #a3211a; --success: #1d5c3a;
+  --border: #cfe3ea; --input: #b4d3dd; --ring: #2f6fd0;
+  --edge: #a3cbd7; --note: #fff3b8; --note-foreground: #2b2a4a; --pop: #ef7362; --pop-deep: #c24132; --pop-foreground: #ffffff;
+  --floor: #e9b872; --floor-line: #d9a25a; --floor-foreground: #2b2a4a; --trim: #ffffff;
+}
+.theme-rose {
+  --background: #f9d3da; --foreground: #2b2a4a; --card: #ffffff; --card-foreground: #2b2a4a;
+  --popover: #ffffff; --popover-foreground: #2b2a4a; --primary: #2b2a4a; --primary-foreground: #ffffff;
+  --secondary: #f9dce2; --secondary-foreground: #2b2a4a; --muted: #fdebef; --muted-foreground: #5c4660;
+  --accent: #f9dce2; --accent-foreground: #2b2a4a; --destructive: #a3211a; --success: #1d5c3a;
+  --border: #f3d5db; --input: #e6bcc5; --ring: #2f6fd0;
+  --edge: #e6b3bd; --note: #fff3b8; --note-foreground: #2b2a4a; --pop: #e0607e; --pop-deep: #b83a5a; --pop-foreground: #ffffff;
+  --floor: #e9b872; --floor-line: #d9a25a; --floor-foreground: #2b2a4a; --trim: #ffffff;
+}
+.theme-cocoa {
+  --background: #f2e4cc; --foreground: #2b2a4a; --card: #ffffff; --card-foreground: #2b2a4a;
+  --popover: #ffffff; --popover-foreground: #2b2a4a; --primary: #2b2a4a; --primary-foreground: #ffffff;
+  --secondary: #efe2ca; --secondary-foreground: #2b2a4a; --muted: #f8f0e1; --muted-foreground: #5d5058;
+  --accent: #efe2ca; --accent-foreground: #2b2a4a; --destructive: #a3211a; --success: #1d5c3a;
+  --border: #eaddc5; --input: #d8c6a6; --ring: #2f6fd0;
+  --edge: #dcc9a8; --note: #fff3b8; --note-foreground: #2b2a4a; --pop: #d65a4e; --pop-deep: #b8322a; --pop-foreground: #ffffff;
+  --floor: #c99a6b; --floor-line: #b98656; --floor-foreground: #2b2a4a; --trim: #ffffff;
+}
+.theme-sunset {
+  --background: #ffd3b0; --foreground: #2b2a4a; --card: #ffffff; --card-foreground: #2b2a4a;
+  --popover: #ffffff; --popover-foreground: #2b2a4a; --primary: #2b2a4a; --primary-foreground: #ffffff;
+  --secondary: #ffe0c9; --secondary-foreground: #2b2a4a; --muted: #ffeddf; --muted-foreground: #61485a;
+  --accent: #ffe0c9; --accent-foreground: #2b2a4a; --destructive: #a3211a; --success: #1d5c3a;
+  --border: #f8dcc6; --input: #ecc09f; --ring: #2f6fd0;
+  --edge: #edb68b; --note: #fff3b8; --note-foreground: #2b2a4a; --pop: #ee5f2a; --pop-deep: #b5410f; --pop-foreground: #ffffff;
+  --floor: #d99a6c; --floor-line: #c98658; --floor-foreground: #2b2a4a; --trim: #ffffff;
+}
+.theme-lavender {
+  --background: #ddd3f5; --foreground: #2b2a4a; --card: #ffffff; --card-foreground: #2b2a4a;
+  --popover: #ffffff; --popover-foreground: #2b2a4a; --primary: #2b2a4a; --primary-foreground: #ffffff;
+  --secondary: #e4dcf7; --secondary-foreground: #2b2a4a; --muted: #f0ebfb; --muted-foreground: #514a72;
+  --accent: #e4dcf7; --accent-foreground: #2b2a4a; --destructive: #a3211a; --success: #1d5c3a;
+  --border: #e0d8f3; --input: #c9bde6; --ring: #2f6fd0;
+  --edge: #c3b5e6; --note: #fff3b8; --note-foreground: #2b2a4a; --pop: #8d71cc; --pop-deep: #6a4bc0; --pop-foreground: #ffffff;
+  --floor: #c9b48f; --floor-line: #b8a27b; --floor-foreground: #2b2a4a; --trim: #ffffff;
+}
+.dark, .theme-midnight {
+  color-scheme: dark;
+  --background: #1f1c2e; --foreground: #f4f0ff; --card: #2d2942; --card-foreground: #f4f0ff;
+  --popover: #2d2942; --popover-foreground: #f4f0ff; --primary: #f4f0ff; --primary-foreground: #1f1c2e;
+  --secondary: #403a5c; --secondary-foreground: #f4f0ff; --muted: #38334f; --muted-foreground: #c3bbdb;
+  --accent: #474065; --accent-foreground: #f4f0ff; --destructive: #ff9a94; --success: #8fdcb0;
+  --border: #443e60; --input: #5a527c; --ring: #9fc2ff;
+  --edge: #12101c; --note: #fff3b8; --note-foreground: #2b2a4a; --pop: #9a82d6; --pop-deep: #6d55b0; --pop-foreground: #ffffff;
+  --floor: #5f5689; --floor-line: #6e6499; --floor-foreground: #f4f0ff; --trim: #3d3658;
 }
 
 @layer base {
@@ -95,38 +126,29 @@
     max-width: 100%;
     min-height: 2.25rem;
   }
+  input::-webkit-calendar-picker-indicator {
+    margin-inline-start: 0;
+  }
   input::-webkit-date-and-time-value {
     text-align: left;
     min-height: 1.5em;
   }
 }
 
-/* ───── ธีมสำเร็จรูปต่อคู่ (ตั้งที่ wrapper ใน app/(app)/layout.tsx) ───── */
-.theme-cocoa {
-  --background: #faf6ef; --foreground: #2a2220; --card: #fffdf9; --card-foreground: #2a2220;
-  --popover: #fffdf9; --popover-foreground: #2a2220; --primary: #c8372f; --primary-foreground: #ffffff;
-  --secondary: #f1e9dd; --secondary-foreground: #4a3b33; --muted: #f3ece2; --muted-foreground: #7d6d62;
-  --accent: #f5e3d6; --accent-foreground: #6e2a22; --border: #e8dccd; --input: #e8dccd; --ring: #c8372f;
+/* กระดาษโน้ตเหลือง: ตัวอักษรข้างในเป็นหมึกเสมอ แม้อยู่ในห้องกลางคืน */
+.note-paper {
+  --card: #fff3b8; --card-foreground: #2b2a4a; --foreground: #2b2a4a; --muted-foreground: #4e4e6d;
+  --muted: #fffbe6; --secondary: #f8e594; --secondary-foreground: #2b2a4a; --accent: #f8e594; --accent-foreground: #2b2a4a;
+  --primary: #2b2a4a; --primary-foreground: #ffffff; --border: #eeda86; --input: #dcc566; --destructive: #a3211a; --success: #1d5c3a;
 }
-.theme-sunset {
-  --background: #fff7f1; --foreground: #3b2018; --card: #ffffff; --card-foreground: #3b2018;
-  --popover: #ffffff; --popover-foreground: #3b2018; --primary: #ee5f2a; --primary-foreground: #ffffff;
-  --secondary: #ffe8da; --secondary-foreground: #6b2e16; --muted: #fdf0e7; --muted-foreground: #8b6556;
-  --accent: #ffe1cf; --accent-foreground: #8a3414; --border: #f6dccd; --input: #f6dccd; --ring: #ee5f2a;
-}
-.theme-lavender {
-  --background: #f9f7fd; --foreground: #2b2540; --card: #ffffff; --card-foreground: #2b2540;
-  --popover: #ffffff; --popover-foreground: #2b2540; --primary: #7c5cd6; --primary-foreground: #ffffff;
-  --secondary: #ede8fb; --secondary-foreground: #43357a; --muted: #f2effa; --muted-foreground: #756c90;
-  --accent: #ebe4fb; --accent-foreground: #4b3a8c; --border: #e4def4; --input: #e4def4; --ring: #7c5cd6;
-}
-.theme-midnight {
-  color-scheme: dark;
-  --background: #16141f; --foreground: #f1eef8; --card: #201d2c; --card-foreground: #f1eef8;
-  --popover: #201d2c; --popover-foreground: #f1eef8; --primary: #f08aa3; --primary-foreground: #1b1420;
-  --secondary: #2b2738; --secondary-foreground: #f1eef8; --muted: #26222f; --muted-foreground: #a9a2bd;
-  --accent: #332b45; --accent-foreground: #f6e9f0; --destructive: #ff6b7d;
-  --border: rgb(255 255 255 / 10%); --input: rgb(255 255 255 / 16%); --ring: #f08aa3;
+
+/* พื้นไม้ + บัวผนัง (ใช้กับแถบเมนูล่างและฉากท้ายหน้า) */
+@utility bg-floorboards {
+  /* ร่องไม้อยู่ตรงขอบช่องเมนูพอดี (5 ช่อง) เส้นจึงไม่พาดทับตัวหนังสือ */
+  background-color: var(--floor);
+  background-image: linear-gradient(90deg, transparent calc(100% - 2px), var(--floor-line) 0);
+  background-size: calc((100% - 12px) / 5) 100%;
+  background-position: 7px 0;
 }
 
 /* pet room ───── ห้องของน้อง (components/pet/room-client.tsx, speech-queue.tsx) ───── */
