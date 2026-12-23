@@ -13,7 +13,8 @@ type Target = "me" | "partner";
 const btn =
   "relative flex min-h-14 flex-1 touch-manipulation flex-col items-center justify-center gap-1 rounded-[1.125rem] bg-card px-2 py-2 text-sm font-semibold text-card-foreground shadow-paper-sm outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-card";
 
-export function ActionsBar({ state, onChange }: { state: RoomState; onChange: Dispatch<SetStateAction<RoomState>> }) {
+/** floating = แผงเลือกอาหารลอยเหนือปุ่ม (หน้าแรก: ปุ่มอยู่ชิดขอบล่างของจอ) */
+export function ActionsBar({ state, onChange, floating = false }: { state: RoomState; onChange: Dispatch<SetStateAction<RoomState>>; floating?: boolean }) {
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
   const [msg, setMsg] = useState<{ text: string; error: boolean } | null>(null);
@@ -62,7 +63,7 @@ export function ActionsBar({ state, onChange }: { state: RoomState; onChange: Di
   const onFeedClick = () => setChoosing((v) => !v);
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="relative flex flex-col gap-2">
       <div className="flex gap-2">
         <button type="button" className={btn} disabled={pending || noPartner} onClick={() => run("hug", "partner", hugAction)}>
           <HeartHandshake className="size-5" aria-hidden />
@@ -89,7 +90,7 @@ export function ActionsBar({ state, onChange }: { state: RoomState; onChange: Di
       </div>
 
       {choosing && (
-        <div className="flex flex-col gap-2 rounded-2xl border bg-card/60 p-2">
+        <div className={cn("flex flex-col gap-2 rounded-2xl border p-2", floating ? "absolute inset-x-0 bottom-full z-20 mb-4 bg-popover text-popover-foreground shadow-lg" : "bg-card/60")}>
           <div role="radiogroup" aria-label="เลือกอาหาร" className="flex justify-between gap-1">
             {FOODS.map((f) => (
               <button

@@ -59,7 +59,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="flex flex-col gap-5">
-      <PageHeader title="ตั้งค่า" />
+      <PageHeader back={{ href: "/dashboard", label: "กลับหน้าแรก" }} title="ตั้งค่า" />
       <div className="grid gap-5 md:grid-cols-2">
         <Card>
           <CardHeader className="flex-col">

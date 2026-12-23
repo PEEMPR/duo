@@ -14,7 +14,7 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
   const notes = await listNotes(db(), actor, { query: q });
   return (
     <div>
-      <PageHeader title="บันทึก" description="ไดอารี่ ความทรงจำ และเรื่องที่อยากจดไว้">
+      <PageHeader back={{ href: "/dashboard", label: "กลับหน้าแรก" }} title="บันทึก" description="ไดอารี่ ความทรงจำ และเรื่องที่อยากจดไว้">
         <Button asChild><Link href="/notes/new"><Plus /> บันทึกใหม่</Link></Button>
       </PageHeader>
       <form className="relative mb-4">

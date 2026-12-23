@@ -25,7 +25,7 @@ export default async function PlansPage() {
   const plans = await getPlans(db(), actor);
   return (
     <div>
-      <PageHeader title="แผนของเรา" description="ทริป เป้าหมาย และสิ่งที่อยากทำด้วยกัน" />
+      <PageHeader back={{ href: "/dashboard", label: "กลับหน้าแรก" }} title="แผนของเรา" description="ทริป เป้าหมาย และสิ่งที่อยากทำด้วยกัน" />
       <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
         <div className="flex flex-col gap-4">
           {plans.length === 0 && <p className="text-sm text-muted-foreground">ยังไม่มีแผน เริ่มสร้างแผนแรกได้ทางด้านขวาเลย</p>}

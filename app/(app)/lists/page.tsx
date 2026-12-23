@@ -16,7 +16,7 @@ export default async function ListsPage() {
   const [lists, open] = await Promise.all([getLists(db(), actor), openItems(db(), actor, 8)]);
   return (
     <div>
-      <PageHeader title="รายการของเรา" description="แบ่งงาน แชร์ไอเดีย ทำไปด้วยกัน" />
+      <PageHeader back={{ href: "/dashboard", label: "กลับหน้าแรก" }} title="รายการของเรา" description="แบ่งงาน แชร์ไอเดีย ทำไปด้วยกัน" />
       <OpenItemsCard items={open} showLink={false} className="mb-4" />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {lists.map((l) => {

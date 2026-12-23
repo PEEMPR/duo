@@ -88,7 +88,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 
   return (
     <div>
-      <PageHeader title="ปฏิทินของเรา" description="นัดหมายและวันสำคัญร่วมกัน" />
+      <PageHeader back={{ href: "/dashboard", label: "กลับหน้าแรก" }} title="ปฏิทินของเรา" description="นัดหมายและวันสำคัญร่วมกัน" />
       <div id="cal" className="grid scroll-mt-4 gap-5 lg:grid-cols-[1fr_340px]">
         <Card className="gap-3">
           <CardHeader className="items-center">

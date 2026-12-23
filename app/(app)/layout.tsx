@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { Heart } from "lucide-react";
-import { BottomNav, MobileHeaderLinks, SideNav } from "@/components/app-nav";
+import { SideNav } from "@/components/app-nav";
 import { PetCorner } from "@/components/pet/corner";
 import { getCouple } from "@/lib/core";
 import { hasNewForViewer } from "@/lib/core/pet-corner";
@@ -40,14 +40,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <SideNav />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center gap-2 bg-background/95 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur md:hidden">
-          <Heart className="size-5 fill-pop text-pop" />
-          <span className="truncate font-semibold">{couple.name}</span>
-          <MobileHeaderLinks />
-        </header>
-        <main className={`mx-auto w-full max-w-5xl flex-1 px-4 pt-5 md:px-8 md:pt-8 ${petCorner ? "pb-40 md:pb-24" : "pb-28 md:pb-10"}`}>{children}</main>
+        <main className={`mx-auto w-full max-w-5xl flex-1 px-4 pt-[max(1rem,env(safe-area-inset-top))] md:px-8 md:pt-8 has-data-room-home:max-w-none has-data-room-home:p-0 ${petCorner ? "pb-28 md:pb-24" : "pb-10"}`}>{children}</main>
       </div>
-      <BottomNav />
       <PetCorner character={me?.character ?? null} enabled={petCorner} hasNew={hasNew} />
     </div>
   );

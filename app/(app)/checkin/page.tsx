@@ -36,7 +36,7 @@ export default async function CheckinPage() {
 
   return (
     <div>
-      <PageHeader title="เช็กอินประจำวัน" description="ใช้เวลาแค่ 1 นาที เพื่อให้รู้ใจกันมากขึ้น">
+      <PageHeader back={{ href: "/dashboard", label: "กลับหน้าแรก" }} title="เช็กอินประจำวัน" description="ใช้เวลาแค่ 1 นาที เพื่อให้รู้ใจกันมากขึ้น">
         <Badge variant="secondary" className="text-sm"><Flame className="text-orange-500" /> ต่อเนื่อง {streak} วัน</Badge>
       </PageHeader>
       <div className="grid gap-5 lg:grid-cols-2">

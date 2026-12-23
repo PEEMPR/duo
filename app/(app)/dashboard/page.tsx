@@ -1,143 +1,199 @@
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Circle, Flame, HeartPulse, NotebookPen, Target } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
+import { ChevronRight, PawPrint, Settings } from "lucide-react";
+import { toggleItemAction } from "@/app/actions";
+import { PlanJar } from "@/components/home/plan-jar";
+import { TaskButton } from "@/components/home/task-button";
+import { skyAt, WindowView } from "@/components/home/window-view";
 import { moodEmoji } from "@/components/mood";
-import { getRoomState, getSummary } from "@/lib/core";
 import { RoomClient } from "@/components/pet/room-client";
+import { getRoomState, getSummary } from "@/lib/core";
 import { db, requireActor } from "@/lib/server";
-import { DEFAULT_TZ, daysBetween, formatDateTh, todayIn } from "@/lib/time";
-import { listAgendaPage } from "@/lib/core/agenda";
-import { AgendaCard } from "@/components/agenda/agenda-card";
-import { OpenItemsCard } from "@/components/open-items-card";
+import { DEFAULT_TZ, daysBetween, formatDateTh, formatTime, isoToLocalYmd } from "@/lib/time";
+import { cn } from "@/lib/utils";
 
-export default async function Dashboard() {
+type Summary = Awaited<ReturnType<typeof getSummary>>;
+
+const TASKS_SHOWN = 3;
+const focus = "outline-none focus-visible:ring-[3px] focus-visible:ring-ring";
+const iconButton = cn("flex size-11 shrink-0 items-center justify-center rounded-full bg-card text-card-foreground hover:bg-accent", focus);
+
+/** หน้าแรก = ห้องของน้อง: ของแต่ละชิ้นในห้องคือทางเข้าแต่ละหน้า */
+export default async function HomePage() {
   const { actor } = await requireActor();
-  // ห้องของน้องอยู่บนสุดของหน้าภาพรวม (หน้าแรก) — ระบบน้องมีปัญหาก็ยังเปิดภาพรวมได้
   const tz = actor.tz || DEFAULT_TZ;
-  const [s, room, agenda] = await Promise.all([
-    getSummary(db(), actor, { agenda: false }),
+  const [s, room] = await Promise.all([
+    getSummary(db(), actor),
+    // ระบบน้องมีปัญหาก็ยังเปิดหน้าแรกได้
     getRoomState(db(), actor).catch(() => null),
-    // หน้าแรกของ "กิจกรรมของเรา" (ตัวกรองเริ่มต้น = ตั้งแต่วันนี้) — พังก็ไม่ให้ทั้งหน้าล้ม (การ์ดจะโหลดเองฝั่ง client)
-    listAgendaPage(db(), actor, { from: todayIn(tz), order: "asc" }).catch(() => null),
   ]);
   const together = s.couple.anniversary ? daysBetween(s.couple.anniversary, s.today) : null;
 
   return (
-    <div className="flex flex-col gap-5">
-      {room && (
-        <section aria-label="ห้องของน้อง" className="mx-auto w-full max-w-[480px]">
-          <RoomClient initial={room} tz={actor.tz || DEFAULT_TZ} />
-        </section>
-      )}
-      <div>
-        <p className="text-sm text-muted-foreground">{formatDateTh(s.today, { weekday: "long", day: "numeric", month: "long" })}</p>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          สวัสดี {s.couple.me.name}
-          {s.couple.partner ? ` & ${s.couple.partner.name}` : ""} 💕
-        </h1>
-        {together !== null && together >= 0 && <p className="mt-1 text-sm text-muted-foreground">อยู่ด้วยกันมา {together.toLocaleString("th-TH")} วันแล้ว</p>}
-        {!s.couple.partner && (
-          <p className="mt-2 text-sm">
-            ยังไม่มีอีกฝ่ายในพื้นที่นี้ —{" "}
-            <Link href="/settings" className="font-medium text-primary underline underline-offset-4 hover:decoration-2">ส่งโค้ดเชิญ</Link>
-          </p>
+    // data-room-home: layout ถอดระยะขอบของ <main> ให้ห้องเต็มจอ
+    <div data-room-home className="flex min-h-dvh flex-col">
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-9 md:max-w-3xl">
+        <header className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-2xl leading-tight font-bold">{s.couple.name}</h1>
+            {together !== null && together >= 0 && <p className="text-sm">อยู่ด้วยกันมา {together.toLocaleString("th-TH")} วัน</p>}
+          </div>
+          <Link href="/room" aria-label="ห้องของน้อง" className={cn(iconButton, "md:hidden")}><PawPrint className="size-5" aria-hidden /></Link>
+          <Link href="/settings" aria-label="ตั้งค่า" className={cn(iconButton, "md:hidden")}><Settings className="size-5" aria-hidden /></Link>
+        </header>
+        <div className="grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
+          <div className="grid grid-cols-[1fr_1.12fr] items-start gap-4 [&>*]:min-w-0">
+            <WallCalendar s={s} tz={tz} />
+            <CheckinWindow s={s} tz={tz} />
+          </div>
+          <div className="grid grid-cols-[1.2fr_1fr] items-start gap-4 [&>*]:min-w-0">
+            <TaskNote items={s.openItems} />
+            <Shelf plan={s.activePlans[0]} note={s.recentNotes[0]} />
+          </div>
+        </div>
+      </div>
+      <section aria-label="น้องของเรา" className="on-floor relative border-t-[12px] border-trim bg-floor pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <Planks />
+        {room ? (
+          <RoomClient initial={room} tz={tz} variant="home" />
+        ) : (
+          <p className="relative px-5 py-16 text-center text-sm">น้องยังไม่ออกมา ลองเปิดหน้านี้ใหม่อีกครั้ง</p>
         )}
-      </div>
+      </section>
+    </div>
+  );
+}
 
-      <div className="grid gap-4 md:grid-cols-2 [&>*]:min-w-0">
-        <Card>
-          <CardHeader>
-            <CardTitle><HeartPulse className="size-4 text-primary" /> เช็กอินวันนี้</CardTitle>
-            <Badge variant="secondary"><Flame className="text-orange-500" /> {s.checkin.streak} วัน</Badge>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <div className="grid grid-cols-2 gap-3 text-sm">
-              <Status label="คุณ" done={s.checkin.doneByMe} />
-              <Status label={s.couple.partner?.name ?? "อีกฝ่าย"} done={s.checkin.doneByPartner} />
-            </div>
-            {s.checkin.partnerToday?.need && (
-              <p className="rounded-lg bg-accent px-3 py-2 text-sm">
-                <span className="font-medium">{s.couple.partner?.name} อยากได้:</span> {s.checkin.partnerToday.need}
-              </p>
-            )}
-            <div className="flex items-end justify-between gap-1">
-              {s.checkin.moods.map((m) => (
-                <div key={m.date} className="flex flex-1 flex-col items-center gap-1 text-xs text-muted-foreground">
-                  <span className="text-lg leading-none">{moodEmoji(m.mine)}</span>
-                  <span className="text-lg leading-none">{moodEmoji(m.partner)}</span>
-                  <span>{formatDateTh(m.date, { weekday: "narrow" })}</span>
-                </div>
-              ))}
-            </div>
-            {!s.checkin.doneByMe && <Button asChild><Link href="/checkin">เช็กอินเลย</Link></Button>}
-          </CardContent>
-        </Card>
+/** ร่องไม้กระดาน (รอยต่อสลับแผ่น) */
+function Planks() {
+  return (
+    <svg className="absolute inset-0 size-full" aria-hidden focusable="false">
+      <pattern id="planks" width="280" height="96" patternUnits="userSpaceOnUse">
+        <path d="M0 47H280M0 95H280M90 0V47M230 48V95" stroke="var(--floor-line)" strokeWidth="2" />
+      </pattern>
+      <rect width="100%" height="100%" fill="url(#planks)" />
+    </svg>
+  );
+}
 
-        <AgendaCard initial={agenda} today={s.today} tz={tz} />
+/** ปฏิทินฉีก: วันนี้ + นัดถัดไปของวันนี้ (ไม่มี = นัดแรกใน 6 วันข้างหน้า) */
+function WallCalendar({ s, tz }: { s: Summary; tz: string }) {
+  const now = new Date().toISOString();
+  // นัดที่จบแล้วของวันนี้ไม่ต้องโชว์ (ไม่มีเวลาจบ = นับจากเวลาเริ่ม)
+  const ahead = s.upcomingEvents.filter((e) => e.allDay || (e.endAt ?? e.startAt) >= now);
+  const isToday = (e: Summary["upcomingEvents"][number]) => isoToLocalYmd(e.startAt, tz) <= s.today;
+  const todays = ahead.filter(isToday);
+  const next = todays[0] ?? ahead[0];
+  const birthday = s.birthdays.find((b) => b.date === s.today);
+  const more = todays.length - 1;
+  return (
+    <Link href="/calendar" className={cn("white-paper flex min-h-48 flex-col overflow-hidden rounded-md bg-card text-center text-card-foreground shadow-paper", focus)}>
+      <span className="bg-pop-deep px-2 py-1.5 text-sm font-semibold text-pop-foreground">
+        {formatDateTh(s.today, { weekday: "short" })} {formatDateTh(s.today, { month: "long" })}
+      </span>
+      <span className="pt-1.5 text-7xl leading-none font-bold">{formatDateTh(s.today, { day: "numeric" })}</span>
+      <span className="my-auto flex flex-col px-2.5 py-2 text-sm leading-snug">
+        {birthday && <strong className="line-clamp-2 break-words">วันเกิด{birthday.isMe ? "ของเรา" : ` ${birthday.name}`} 🎂</strong>}
+        {next ? (
+          <>
+            <strong>{todays[0] ? (next.allDay ? "ทั้งวัน" : formatTime(next.startAt, tz)) : formatDateTh(isoToLocalYmd(next.startAt, tz), { weekday: "short", day: "numeric", month: "short" })}</strong>
+            <span className="line-clamp-2 break-words">{next.title}</span>
+            {more > 0 && <span>และอีก {more} นัด</span>}
+          </>
+        ) : (
+          !birthday && <span>สัปดาห์นี้ยังว่าง</span>
+        )}
+      </span>
+    </Link>
+  );
+}
 
-        <OpenItemsCard items={s.openItems} />
+/** หน้าต่าง: ม่านปิด = เรายังไม่เช็กอิน · เปิดแล้วเห็นว่าอีกฝ่ายเป็นยังไง */
+function CheckinWindow({ s, tz }: { s: Summary; tz: string }) {
+  const { doneByMe, doneByPartner, partnerToday, streak } = s.checkin;
+  const partner = s.couple.partner?.name;
+  const hour = Number(formatTime(new Date().toISOString(), tz).slice(0, 2));
+  let title: string;
+  let sub: string;
+  if (!doneByMe) {
+    title = partner && doneByPartner ? `${partner} เช็กอินแล้ว` : "วันนี้เป็นไงบ้าง";
+    sub = partner && doneByPartner ? "เปิดม่านดู" : "แตะเพื่อเช็กอิน";
+  } else if (!partner) {
+    title = "เช็กอินแล้ว";
+    sub = `${streak} วันติดกัน`;
+  } else if (doneByPartner) {
+    title = `${partner} ${moodEmoji(partnerToday?.mood)}`;
+    sub = partnerToday?.need ? `อยากได้: ${partnerToday.need}` : `เช็กอินครบ ${streak} วันติดกัน`;
+  } else {
+    title = "เช็กอินแล้ว";
+    sub = `รอ ${partner} อยู่`;
+  }
+  return (
+    <Link href="/checkin" className={cn("relative block rounded-lg", focus)}>
+      <WindowView sky={skyAt(hour)} open={doneByMe} />
+      <span className="white-paper absolute inset-x-0 top-[48%] mx-auto flex w-[74%] -translate-y-1/2 flex-col rounded-[10px] bg-card px-2.5 py-2 text-center text-sm leading-snug text-card-foreground">
+        <strong className="line-clamp-2 break-words">{title}</strong>
+        <span className="line-clamp-2 break-words">{sub}</span>
+      </span>
+    </Link>
+  );
+}
 
-        <Card>
-          <CardHeader>
-            <CardTitle><Target className="size-4 text-primary" /> แผนของเรา</CardTitle>
-            <Link href="/plans" className="text-muted-foreground hover:text-foreground"><ArrowRight className="size-4" /></Link>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            {s.activePlans.length === 0 ? (
-              <Empty text="ยังไม่มีแผน เริ่มจากทริปถัดไปก็ได้" href="/plans" cta="สร้างแผน" />
-            ) : (
-              s.activePlans.map((p) => {
-                const done = p.milestones.filter((m) => m.done).length;
-                const pct = p.milestones.length ? (done / p.milestones.length) * 100 : 0;
-                return (
-                  <div key={p.id} className="flex flex-col gap-1.5 text-sm">
-                    <div className="flex justify-between gap-2">
-                      <span className="truncate font-medium">{p.title}</span>
-                      <span className="shrink-0 text-xs text-muted-foreground">{done}/{p.milestones.length}</span>
-                    </div>
-                    <Progress value={pct} />
-                  </div>
-                );
-              })
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {s.recentNotes.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle><NotebookPen className="size-4 text-primary" /> บันทึกล่าสุด</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
-            {s.recentNotes.map((n) => (
-              <Button key={n.id} asChild variant="secondary" size="sm"><Link href={`/notes/${n.id}`}>{n.title}</Link></Button>
-            ))}
-          </CardContent>
-        </Card>
+function TaskNote({ items }: { items: Summary["openItems"] }) {
+  const rest = items.length - TASKS_SHOWN;
+  return (
+    <section aria-label="งานที่ค้าง" className="note-paper bg-card px-3 pb-2 text-card-foreground shadow-paper">
+      <h2 className="text-base font-bold">
+        <Link href="/lists" className={cn("flex min-h-11 items-center justify-between rounded-md", focus)}>
+          งานที่ค้าง <ChevronRight className="size-5" aria-hidden />
+        </Link>
+      </h2>
+      {items.length === 0 ? (
+        <p className="pb-3 text-sm">ไม่มีงานค้าง เก่งมาก ✨</p>
+      ) : (
+        <ul>
+          {items.slice(0, TASKS_SHOWN).map((i) => (
+            <li key={i.id}>
+              <form action={toggleItemAction}>
+                <input type="hidden" name="id" value={i.id} />
+                <input type="hidden" name="done" value="1" />
+                <TaskButton text={i.text} />
+              </form>
+            </li>
+          ))}
+        </ul>
       )}
-    </div>
+      {rest > 0 && (
+        <Link href="/lists" className={cn("flex min-h-11 items-center rounded-md text-sm font-semibold underline underline-offset-4 hover:decoration-2", focus)}>
+          ดูงานที่เหลือ
+        </Link>
+      )}
+    </section>
   );
 }
 
-function Status({ label, done }: { label: string; done: boolean }) {
+/** ชั้นไม้: โหลดาวของแผนที่กำลังทำ + กระดาษบันทึกล่าสุด */
+function Shelf({ plan, note }: { plan?: Summary["activePlans"][number]; note?: Summary["recentNotes"][number] }) {
+  const total = plan?.milestones.length ?? 0;
+  const done = plan?.milestones.filter((m) => m.done).length ?? 0;
   return (
-    <div className="flex items-center gap-2 rounded-lg border px-3 py-2">
-      {done ? <CheckCircle2 className="size-4 text-success" /> : <Circle className="size-4 text-muted-foreground" />}
-      <span className="truncate">{label}</span>
-      <span className="ml-auto text-xs text-muted-foreground">{done ? "แล้ว" : "ยัง"}</span>
-    </div>
-  );
-}
-
-function Empty({ text, href, cta }: { text: string; href?: string; cta?: string }) {
-  return (
-    <div className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
-      {text}
-      {href && cta && <Button asChild size="sm" variant="outline"><Link href={href}>{cta}</Link></Button>}
+    <div className="flex flex-col gap-6">
+      <Link href="/plans" className={cn("block rounded-md", focus)}>
+        <span className="flex flex-wrap items-end gap-x-2 px-1">
+          <PlanJar done={done} total={total} />
+          <span className="min-w-[4.5rem] flex-1 pb-2 text-sm leading-snug">
+            <strong className="line-clamp-2 break-words">{plan ? plan.title : "แผนของเรา"}</strong>
+            {plan ? (total ? `เสร็จ ${done}/${total}` : "ยังไม่มีขั้นตอน") : "เริ่มแผนแรก"}
+          </span>
+        </span>
+        <svg viewBox="0 0 152 26" className="-mt-px block w-full" aria-hidden focusable="false">
+          <rect width="152" height="12" rx="3" fill="var(--wood)" />
+          <path d="M16 12v14M136 12v14" stroke="var(--wood)" strokeWidth="6" />
+        </svg>
+      </Link>
+      <Link href="/notes" className={cn("white-paper block rotate-2 bg-card px-3 py-2.5 text-sm leading-snug text-card-foreground shadow-paper-sm", focus)}>
+        <strong>{note ? "บันทึกล่าสุด" : "บันทึก"}</strong>
+        <span className="line-clamp-2 break-words">{note ? note.title || "ไม่มีชื่อ" : "เขียนเรื่องแรกของเรา"}</span>
+      </Link>
     </div>
   );
 }

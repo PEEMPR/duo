@@ -60,9 +60,9 @@ export function PetCorner({ character, enabled, hasNew: initialNew }: { characte
   if (hidden) return null;
   return (
     <Link
-      href="/room"
-      aria-label={hasNew ? "ไปห้องของน้อง (มีเรื่องใหม่)" : "ไปห้องของน้อง"}
-      className="fixed right-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 flex size-16 items-center justify-center rounded-full bg-card/80 shadow-md ring-1 ring-border backdrop-blur transition-transform active:scale-95 md:right-5 md:bottom-5"
+      href="/dashboard"
+      aria-label={hasNew ? "กลับหน้าแรก (น้องมีเรื่องใหม่)" : "กลับหน้าแรก"}
+      className="fixed right-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 flex size-16 items-center justify-center rounded-full bg-card/80 shadow-md ring-1 ring-border backdrop-blur transition-transform active:scale-95 md:right-5 md:bottom-5"
     >
       <span className="pet-bob block" style={{ animationDuration: "2.4s" }}>
         <PetSprite character={character} mood="happy" pose="stand" size={52} />

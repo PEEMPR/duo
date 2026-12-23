@@ -235,7 +235,7 @@ export function AgendaCard({
             <div className={loading ? "opacity-60 transition-opacity" : "transition-opacity"}>
               {groups.map((g) => (
                 <section key={g.ym} className={!isPage && g.start >= PREVIEW_ROWS ? "max-sm:hidden" : undefined} aria-label={formatDateTh(`${g.ym}-01`, { month: "long", year: "numeric" })}>
-                  <h3 className={`py-1.5 text-xs font-medium text-muted-foreground ${isPage ? "sticky top-[calc(max(0.75rem,env(safe-area-inset-top))_+_3.0625rem)] z-10 bg-background md:top-0" : "bg-card sm:sticky sm:top-0 sm:z-10"}`}>
+                  <h3 className={`py-1.5 text-xs font-medium text-muted-foreground ${isPage ? "sticky top-0 z-10 bg-background max-md:pt-[max(0.375rem,env(safe-area-inset-top))]" : "bg-card sm:sticky sm:top-0 sm:z-10"}`}>
                     {formatDateTh(`${g.ym}-01`, { month: "long", year: "numeric" })} · {g.n} นัด
                   </h3>
                   <ul className="flex flex-col gap-1 pb-2">

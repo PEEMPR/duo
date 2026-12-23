@@ -14,7 +14,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   const initial = await listAgendaPage(db(), actor, filterQuery(filter, today)).catch(() => null);
   return (
     <div>
-      <PageHeader title="กิจกรรมของเรา" back={{ href: "/dashboard", label: "กลับหน้าแรก" }} />
+      <PageHeader title="กิจกรรมของเรา" back={{ href: "/calendar", label: "กลับไปหน้าปฏิทิน" }} />
       <AgendaCard variant="page" initial={initial} initialFilter={filter} today={today} tz={tz} />
     </div>
   );

@@ -55,7 +55,7 @@
   --accent: #d3e8ef; --accent-foreground: #2b2a4a; --destructive: #a3211a; --success: #1d5c3a;
   --border: #cfe3ea; --input: #b4d3dd; --ring: #2f6fd0;
   --edge: #a3cbd7; --note: #fff3b8; --note-foreground: #2b2a4a; --pop: #ef7362; --pop-deep: #c24132; --pop-foreground: #ffffff;
-  --floor: #e9b872; --floor-line: #d9a25a; --floor-foreground: #2b2a4a; --trim: #ffffff;
+  --floor: #e9b872; --floor-line: #d9a25a; --floor-foreground: #2b2a4a; --trim: #ffffff; --wood: #8a5a3b;
 }
 .theme-rose {
   --background: #f9d3da; --foreground: #2b2a4a; --card: #ffffff; --card-foreground: #2b2a4a;
@@ -64,7 +64,7 @@
   --accent: #f9dce2; --accent-foreground: #2b2a4a; --destructive: #a3211a; --success: #1d5c3a;
   --border: #f3d5db; --input: #e6bcc5; --ring: #2f6fd0;
   --edge: #e6b3bd; --note: #fff3b8; --note-foreground: #2b2a4a; --pop: #e0607e; --pop-deep: #b83a5a; --pop-foreground: #ffffff;
-  --floor: #e9b872; --floor-line: #d9a25a; --floor-foreground: #2b2a4a; --trim: #ffffff;
+  --floor: #e9b872; --floor-line: #d9a25a; --floor-foreground: #2b2a4a; --trim: #ffffff; --wood: #8a5a3b;
 }
 .theme-cocoa {
   --background: #f2e4cc; --foreground: #2b2a4a; --card: #ffffff; --card-foreground: #2b2a4a;
@@ -73,7 +73,7 @@
   --accent: #efe2ca; --accent-foreground: #2b2a4a; --destructive: #a3211a; --success: #1d5c3a;
   --border: #eaddc5; --input: #d8c6a6; --ring: #2f6fd0;
   --edge: #dcc9a8; --note: #fff3b8; --note-foreground: #2b2a4a; --pop: #d65a4e; --pop-deep: #b8322a; --pop-foreground: #ffffff;
-  --floor: #c99a6b; --floor-line: #b98656; --floor-foreground: #2b2a4a; --trim: #ffffff;
+  --floor: #c99a6b; --floor-line: #b98656; --floor-foreground: #2b2a4a; --trim: #ffffff; --wood: #8a5a3b;
 }
 .theme-sunset {
   --background: #ffd3b0; --foreground: #2b2a4a; --card: #ffffff; --card-foreground: #2b2a4a;
@@ -82,7 +82,7 @@
   --accent: #ffe0c9; --accent-foreground: #2b2a4a; --destructive: #a3211a; --success: #1d5c3a;
   --border: #f8dcc6; --input: #ecc09f; --ring: #2f6fd0;
   --edge: #edb68b; --note: #fff3b8; --note-foreground: #2b2a4a; --pop: #ee5f2a; --pop-deep: #b5410f; --pop-foreground: #ffffff;
-  --floor: #d99a6c; --floor-line: #c98658; --floor-foreground: #2b2a4a; --trim: #ffffff;
+  --floor: #d99a6c; --floor-line: #c98658; --floor-foreground: #2b2a4a; --trim: #ffffff; --wood: #8a5a3b;
 }
 .theme-lavender {
   --background: #ddd3f5; --foreground: #2b2a4a; --card: #ffffff; --card-foreground: #2b2a4a;
@@ -91,7 +91,7 @@
   --accent: #e4dcf7; --accent-foreground: #2b2a4a; --destructive: #a3211a; --success: #1d5c3a;
   --border: #e0d8f3; --input: #c9bde6; --ring: #2f6fd0;
   --edge: #c3b5e6; --note: #fff3b8; --note-foreground: #2b2a4a; --pop: #8d71cc; --pop-deep: #6a4bc0; --pop-foreground: #ffffff;
-  --floor: #c9b48f; --floor-line: #b8a27b; --floor-foreground: #2b2a4a; --trim: #ffffff;
+  --floor: #c9b48f; --floor-line: #b8a27b; --floor-foreground: #2b2a4a; --trim: #ffffff; --wood: #8a5a3b;
 }
 .dark, .theme-midnight {
   color-scheme: dark;
@@ -101,7 +101,7 @@
   --accent: #474065; --accent-foreground: #f4f0ff; --destructive: #ff9a94; --success: #8fdcb0;
   --border: #443e60; --input: #5a527c; --ring: #9fc2ff;
   --edge: #12101c; --note: #fff3b8; --note-foreground: #2b2a4a; --pop: #9a82d6; --pop-deep: #6d55b0; --pop-foreground: #ffffff;
-  --floor: #5f5689; --floor-line: #6e6499; --floor-foreground: #f4f0ff; --trim: #3d3658;
+  --floor: #5f5689; --floor-line: #6e6499; --floor-foreground: #f4f0ff; --trim: #3d3658; --wood: #4b4370;
 }
 
 @layer base {
@@ -142,14 +142,10 @@
   --primary: #2b2a4a; --primary-foreground: #ffffff; --border: #eeda86; --input: #dcc566; --destructive: #a3211a; --success: #1d5c3a;
 }
 
-/* พื้นไม้ + บัวผนัง (ใช้กับแถบเมนูล่างและฉากท้ายหน้า) */
-@utility bg-floorboards {
-  /* ร่องไม้อยู่ตรงขอบช่องเมนูพอดี (5 ช่อง) เส้นจึงไม่พาดทับตัวหนังสือ */
-  background-color: var(--floor);
-  background-image: linear-gradient(90deg, transparent calc(100% - 2px), var(--floor-line) 0);
-  background-size: calc((100% - 12px) / 5) 100%;
-  background-position: 7px 0;
-}
+/* กระดาษขาวบนผนังหน้าแรก: ขาวและหมึกเข้มเสมอ แม้อยู่ในห้องกลางคืน */
+.white-paper { --card: #ffffff; --card-foreground: #2b2a4a; }
+/* ตัวหนังสือที่วางบนพื้นไม้โดยตรงใช้หมึกเข้มเสมอ */
+.on-floor { --edge: var(--floor-line); --muted-foreground: var(--floor-foreground); --destructive: var(--floor-foreground); color: var(--floor-foreground); }
 
 /* pet room ───── ห้องของน้อง (components/pet/room-client.tsx, speech-queue.tsx) ───── */
 @keyframes pet-walk-in {

@@ -221,7 +221,11 @@ function RoomPicker({ room, onPick, open, onOpenChange, highlight }: { room: Roo
   );
 }
 
-export function RoomClient({ initial, tz }: { initial: RoomState; tz: string }) {
+/**
+ * variant "room" = หน้าห้องของน้อง (ฉาก 5 ห้อง เลือกห้อง วิธีเล่น)
+ * variant "home" = พื้นห้องของหน้าแรก: มีแค่พรม น้อง และปุ่ม ส่วนผนังหน้าแรกวาดเอง
+ */
+export function RoomClient({ initial, tz, variant = "room" }: { initial: RoomState; tz: string; variant?: "room" | "home" }) {
   const reduced = useReducedMotion();
   const localSeen = useRef(new Set<string>());
   const overlay = useCallback(
@@ -474,6 +478,84 @@ export function RoomClient({ initial, tz }: { initial: RoomState; tz: string }) 
   const guideBlocked = phase === "walking" || !!queue;
   const hint = guideTarget(guide, guideBlocked);
 
+  const petBottom = variant === "home" ? "bottom-[13%]" : "bottom-[3%]";
+  // น้องของฉัน: ครึ่งขวา · หันซ้ายเข้าหาอีกตัว
+  const myPet = (
+    <div className={cn("absolute right-[6%] aspect-square w-[32%]", petBottom)}>
+      <PetButton pet={me} behavior={myBehavior} flip label="น้องของฉัน" title="น้องของฉัน" />
+    </div>
+  );
+  // น้องของอีกฝ่าย: ครึ่งซ้าย · เดินเข้าจากขอบซ้าย
+  const partnerPet = showPartner && partner && (
+    <div
+      className={cn("absolute left-[6%] aspect-square w-[32%]", petBottom, phase === "walking" && !reduced && "pet-walk-in")}
+      onAnimationEnd={(e) => {
+        if (e.target === e.currentTarget) arrive();
+      }}
+    >
+      <div className={cn("size-full", phase === "walking" && !reduced && "pet-bob")}>
+        <PetButton
+          pet={partner}
+          behavior={partnerBehavior}
+          title={`น้องของ ${partnerName}`}
+          label={state.queue.length ? `น้องของ ${partnerName} — แตะเพื่อฟังเรื่องวันนี้อีกครั้ง` : `น้องของ ${partnerName}`}
+          onTap={replay}
+        />
+      </div>
+    </div>
+  );
+  const speaking = showPartner && phase === "here" && !!queue && state.queue.length > 0;
+  const speech = speaking && (
+    <div className={cn("absolute left-[3%] z-10 w-[78%] max-w-[22rem]", variant === "home" ? "bottom-[88%]" : "bottom-[33%]")}>
+      <SpeechQueue
+        key={queue.key}
+        items={state.queue}
+        start={queue.start}
+        replay={queue.replay}
+        reducedMotion={reduced}
+        speaker={`น้องของ ${partnerName}`}
+        onShown={onShown}
+        onClose={() => setQueue(null)}
+      />
+    </div>
+  );
+  const partnerStatus = !partner ? (
+    <p className="text-center text-sm text-muted-foreground">
+      <Link href="/settings" className="underline underline-offset-4 hover:decoration-2">
+        ชวนอีกฝ่ายเข้าคู่ในตั้งค่า
+      </Link>
+    </p>
+  ) : !partner.present ? (
+    <p className="text-center text-sm text-muted-foreground">วันนี้ {partnerName} ยังไม่ได้แวะมา</p>
+  ) : null;
+
+  if (variant === "home") {
+    return (
+      <div className="overflow-x-clip">
+        <div className="relative mx-auto max-w-md px-5">
+          <div className="relative -mx-5 aspect-[390/178]">
+            <svg viewBox="0 0 390 178" className="absolute inset-0 size-full" aria-hidden focusable="false">
+              <ellipse cx="195" cy="136" rx="176" ry="34" fill="var(--pop)" />
+              <ellipse cx="195" cy="136" rx="148" ry="25" fill="none" stroke="#ffffff" strokeWidth="2.5" strokeDasharray="7 9" />
+            </svg>
+            {myPet}
+            {partnerPet}
+            {speech}
+            {!speaking && (
+              <div className="absolute right-[3%] bottom-[82%] w-[60%]">
+                <MemoryBubble memory={state.memory} onSeen={queueSeen} />
+              </div>
+            )}
+          </div>
+          <div className="mt-3 flex flex-col gap-3">
+            {partnerStatus}
+            <ActionsBar state={state} onChange={setState} floating />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4">
       {/* ฉาก 390:520 · wrapper ไม่ clip เพื่อให้ popover เลือกห้องล้นออกได้ */}
@@ -483,48 +565,13 @@ export function RoomClient({ initial, tz }: { initial: RoomState; tz: string }) 
           <RoomScene room={state.room} />
         </div>
 
-        {/* น้องของฉัน: ครึ่งขวาของพื้น (y ≈ 380–500) · หันซ้ายเข้าหาอีกตัว */}
-        <div className="absolute right-[6%] bottom-[3%] aspect-square w-[32%]">
-          <PetButton pet={me} behavior={myBehavior} flip label="น้องของฉัน" title="น้องของฉัน" />
-        </div>
+        {myPet}
         <div className="absolute top-[4%] left-[3%] w-[60%]">
           <MemoryBubble memory={state.memory} onSeen={queueSeen} />
         </div>
 
-        {/* น้องของอีกฝ่าย: ครึ่งซ้าย · เดินเข้าจากขอบซ้าย */}
-        {showPartner && partner && (
-          <div
-            className={cn("absolute bottom-[3%] left-[6%] aspect-square w-[32%]", phase === "walking" && !reduced && "pet-walk-in")}
-            onAnimationEnd={(e) => {
-              if (e.target === e.currentTarget) arrive();
-            }}
-          >
-            <div className={cn("size-full", phase === "walking" && !reduced && "pet-bob")}>
-              <PetButton
-                pet={partner}
-                behavior={partnerBehavior}
-                title={`น้องของ ${partnerName}`}
-                label={state.queue.length ? `น้องของ ${partnerName} — แตะเพื่อฟังเรื่องวันนี้อีกครั้ง` : `น้องของ ${partnerName}`}
-                onTap={replay}
-              />
-            </div>
-          </div>
-        )}
-
-        {showPartner && phase === "here" && queue && state.queue.length > 0 && (
-          <div className="absolute bottom-[33%] left-[3%] w-[78%] max-w-[22rem]">
-            <SpeechQueue
-              key={queue.key}
-              items={state.queue}
-              start={queue.start}
-              replay={queue.replay}
-              reducedMotion={reduced}
-              speaker={`น้องของ ${partnerName}`}
-              onShown={onShown}
-              onClose={() => setQueue(null)}
-            />
-          </div>
-        )}
+        {partnerPet}
+        {speech}
       </div>
       <RoomHelp open={menu === "help"} onOpenChange={(o) => setMenu(o ? "help" : null)} onRestart={guide.restart} />
       <RoomPicker
@@ -538,16 +585,7 @@ export function RoomClient({ initial, tz }: { initial: RoomState; tz: string }) 
 
       <RoomGuideCard guide={guide} blocked={guideBlocked} reducedMotion={reduced} />
 
-      {/* สถานะอีกฝ่าย */}
-      {!partner ? (
-        <p className="text-center text-sm text-muted-foreground">
-          <Link href="/settings" className="underline underline-offset-4 hover:decoration-2">
-            ชวนอีกฝ่ายเข้าคู่ในตั้งค่า
-          </Link>
-        </p>
-      ) : !partner.present ? (
-        <p className="text-center text-sm text-muted-foreground">วันนี้ {partnerName} ยังไม่ได้แวะมา</p>
-      ) : null}
+      {partnerStatus}
 
       {roomError && (
         <p role="alert" className="-mt-2 text-center text-xs text-destructive">
