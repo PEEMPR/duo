@@ -67,23 +67,24 @@ with sync_playwright() as p:
     print("== setup", flush=True)
     Ax, a = signup("Aom", EA, "A"); PUMP.append(a)
     a.fill("#name", "R2 QA"); a.fill("#anniversary", "2023-02-14"); a.locator("form").first.locator("button[type=submit]").click(); a.wait_for_url(re.compile("/dashboard|/calendar"))
-    a.goto(f"{BASE}/settings"); code = a.locator("code.font-mono").first.inner_text().strip()
+    a.goto(f"{BASE}/settings/home"); code = a.locator("code.font-mono").first.inner_text().strip()
     Bx, m = signup("Beam", EB, "B"); m.locator("#code").fill(code); m.locator("form").nth(1).locator("button[type=submit]").click(); m.wait_for_url(re.compile("/dashboard|/calendar"))
-    a.goto(f"{BASE}/settings"); a.wait_for_load_state("networkidle"); a.fill("#birthday", f"1995-{D(5)[5:]}")
+    a.goto(f"{BASE}/settings/profile"); a.wait_for_load_state("networkidle"); a.fill("#birthday", f"1995-{D(5)[5:]}")
     if not a.locator("input[name=showBirthday]").is_checked(): a.locator("input[name=showBirthday]").check()
     a.locator("form:has(#birthday) button[type=submit]").click(); a.wait_for_load_state("networkidle"); time.sleep(0.4)
     for t, s0, e0 in EV:
-        a.goto(f"{BASE}/calendar?d={D(s0)}"); a.wait_for_load_state("networkidle"); a.fill("#title", t); a.fill("#date", D(s0))
+        a.goto(f"{BASE}/calendar/new?d={D(s0)}"); a.wait_for_load_state("networkidle"); a.fill("#title", t); a.fill("#date", D(s0))
         if e0 is not None: a.fill("#endDate", D(e0))
-        with a.expect_response(lambda r: r.request.method == "POST", timeout=20000): a.click("button:has-text('บันทึกนัด')")
+        with a.expect_response(lambda r: r.request.method == "POST", timeout=20000): a.click("button:has-text('จดลงปฏิทิน')")
         a.wait_for_load_state("networkidle"); time.sleep(0.4)
-    chk("0 seeded", len(sql("select id from events where title like 'R2-%'")) == len(EV))
+    chk("0 seeded", len(sql(f"select e.id from events e join couple_members cm on cm.couple_id=e.couple_id join users u on u.id=cm.user_id where u.email='{EA}' and e.title like 'R2-%'")) == len(EV))
     am_x, am = login(EA, "m", "AM"); ad_x, ad = login(EA, "d", "AD")
 
-    def card(pg): return pg.locator("[data-slot=card]:has([data-slot=card-title]:has-text('กิจกรรมของเรา'))")
+    # หน้า /agenda: root ของ AgendaCard (ไม่มี data-slot=card แล้ว)
+    def card(pg): return pg.locator("div.flex.min-w-0.flex-col.gap-3").first
     def chip(pg, label): return card(pg).locator(f"[role=radio]:has-text('{label}')").first
-    def titles(pg): return pg.evaluate("""() => { const c=[...document.querySelectorAll('[data-slot=card]')].find(x=>x.querySelector('[data-slot=card-title]')?.textContent.includes('กิจกรรมของเรา')); return [...c.querySelectorAll('section li a')].map(a=>a.innerText).map(t=>(t.match(/R2-[\\w-]+/)||[null])[0]).filter(Boolean) }""")
-    def summary(pg): return card(pg).locator("p[aria-live=polite]").inner_text().strip()
+    def titles(pg): return pg.evaluate("""() => { const c=document.querySelector('div.flex.min-w-0.flex-col.gap-3'); return [...c.querySelectorAll('section li a')].map(a=>a.innerText).map(t=>(t.match(/R2-[\\w-]+/)||[null])[0]).filter(Boolean) }""")
+    def summary(pg): return card(pg).locator("[aria-live=polite] p").first.inner_text().strip()
     def settle(pg): time.sleep(0.4); wait(lambda: "กำลังโหลด" not in summary(pg), 8); time.sleep(0.2)
     def load_all(pg):
         for _ in range(5):
@@ -93,7 +94,7 @@ with sync_playwright() as p:
 
     # ================= 1 agenda
     print("== 1 agenda", flush=True)
-    pg = am; pg.goto(f"{BASE}/dashboard"); pg.wait_for_load_state("networkidle"); time.sleep(3.0)
+    pg = am; pg.goto(f"{BASE}/agenda"); pg.wait_for_load_state("networkidle"); time.sleep(3.0)
     ov = pg.evaluate("[document.documentElement.scrollWidth, innerWidth]")
     chk("1-OVERFLOW 390px dashboard scrollWidth == 390 (no injected CSS)", ov[0] <= 391 and ov[1] == 390, ov)
     chk("1x mobile (<640): list has no nested scroll box", pg.evaluate("() => { const e = document.querySelector('[aria-busy]'); const s = getComputedStyle(e); return [s.overflowY, e.scrollHeight - e.clientHeight, s.maxHeight] }")[0] in ("visible",), pg.evaluate("() => { const e = document.querySelector('[aria-busy]'); const s = getComputedStyle(e); return [s.overflowY, s.maxHeight] }"))
@@ -128,19 +129,19 @@ with sync_playwright() as p:
         h = {k.lower(): v for k, v in route.request.headers.items()}
         if route.request.method == "POST" and ("loadagendaaction" in (h.get("next-action", "") + h.get("x-rsc-action", "")).lower()): return route.abort()
         route.continue_()
-    pg.route("**/dashboard", block)
+    pg.route("**/agenda**", block)
     chip(pg, "3 เดือน").click(); time.sleep(1.5); wait(lambda: card(pg).locator("[role=alert]").count() > 0, 8)
     al = card(pg).locator("[role=alert]"); rt = al.locator("button:has-text('ลองใหม่')")
     chk("1e blocked load: list cleared, error alert + ลองใหม่ shown, no stale upcoming rows", len(titles(pg)) == 0 and al.count() == 1 and rt.count() == 1, {"rows": len(titles(pg)), "alert": al.all_inner_texts()})
     pg.screenshot(path=f"{SHOT}/p4r2-agenda-error-mobile.png")
     rt.click(); time.sleep(1.2)
     chk("1f retry while still blocked: still error, still no rows", card(pg).locator("[role=alert]").count() == 1 and len(titles(pg)) == 0)
-    pg.unroute("**/dashboard", block); card(pg).locator("[role=alert] button:has-text('ลองใหม่')").click(); settle(pg); load_all(pg)
+    pg.unroute("**/agenda**", block); card(pg).locator("[role=alert] button:has-text('ลองใหม่')").click(); settle(pg); load_all(pg)
     e3 = expect(frm=D(0), to=add_months(TODAY, 3).isoformat())
     chk("1g unblock + retry -> exactly the 3-month set (no mixing with other filter)", titles(pg) == e3 and card(pg).locator("[role=alert]").count() == 0, {"got": len(titles(pg)), "exp": len(e3), "diff": sorted(set(titles(pg)) ^ set(e3))[:4]})
     # desktop: nested scroll box still ok
-    pg = ad; pg.goto(f"{BASE}/dashboard"); pg.wait_for_load_state("networkidle"); time.sleep(2.5)
-    chk("1h desktop (>=640): list is a scroll box (max-h)", pg.evaluate("getComputedStyle(document.querySelector('[aria-busy]')).overflowY") == "auto")
+    pg = ad; pg.goto(f"{BASE}/agenda"); pg.wait_for_load_state("networkidle"); time.sleep(2.5)
+    chk("1h desktop: list flows in the page (no nested scroll box)", pg.evaluate("getComputedStyle(document.querySelector('[aria-busy]')).overflowY") == "visible")
 
     # ================= 2 birthday contrast
     print("== 2 birthday contrast", flush=True)
@@ -162,23 +163,23 @@ with sync_playwright() as p:
       }
       return out }"""
     def contrast(pg, tag):
-        pg.goto(f"{BASE}/dashboard"); pg.wait_for_load_state("networkidle"); time.sleep(2.5)
+        pg.goto(f"{BASE}/agenda"); pg.wait_for_load_state("networkidle"); time.sleep(2.5)
         r = pg.evaluate(JS); return r
     for theme in ("rose", "midnight"):
-        a.goto(f"{BASE}/settings"); a.locator(f"button[name=theme][value={theme}]").click(); a.wait_for_load_state("networkidle"); time.sleep(0.8)
+        a.goto(f"{BASE}/settings/look"); a.locator(f"button[name=theme][value={theme}]").click(); a.wait_for_load_state("networkidle"); time.sleep(0.8)
         for nm, pg in (("desktop", ad),):
             r = contrast(pg, theme)
             chk(f"2 birthday row contrast >= 4.5 in {theme} ({nm})", r and all(x["cr"] >= 4.5 for x in r), r)
             if theme == "midnight": card(pg).scroll_into_view_if_needed(); card(pg).screenshot(path=f"{SHOT}/p4r2-agenda-card-midnight-desktop.png")
         r = contrast(am, theme); chk(f"2 birthday row contrast >= 4.5 in {theme} (mobile)", r and all(x["cr"] >= 4.5 for x in r), r)
         if theme == "midnight": card(am).scroll_into_view_if_needed(); card(am).screenshot(path=f"{SHOT}/p4r2-agenda-card-midnight-mobile.png")
-    a.goto(f"{BASE}/settings"); a.locator("button[name=theme][value=rose]").click(); a.wait_for_load_state("networkidle")
+    a.goto(f"{BASE}/settings/look"); a.locator("button[name=theme][value=rose]").click(); a.wait_for_load_state("networkidle")
 
     # ================= 3 select sheet
     print("== 3 select sheet", flush=True)
-    pg = am; pg.goto(f"{BASE}/plans"); pg.wait_for_load_state("networkidle"); pg.fill("#title", "R2-plan"); pg.click("button:has-text('สร้างแผน')"); pg.wait_for_load_state("networkidle"); time.sleep(0.8)
-    pg.goto(f"{BASE}/plans"); pg.wait_for_load_state("networkidle"); time.sleep(0.5)
-    trg = pg.locator("[data-slot=card]:has-text('R2-plan') button[aria-label='สถานะแผน']").first
+    # ตัวเลือกเตือนล่วงหน้า (Select เดียวกัน) ใน /calendar/new แทนสถานะแผน/เวลาเช็กอิน (ปัจจุบันเป็นปุ่ม/radio)
+    pg = am; pg.goto(f"{BASE}/calendar/new?d={D(20)}"); pg.wait_for_load_state("networkidle"); time.sleep(0.8)
+    trg = pg.locator("#remindBeforeSelect")
     trg.click(); time.sleep(0.5)
     dlg = pg.locator("[role=dialog][aria-modal=true]"); lb = pg.locator("[role=listbox]")
     chk("3a sheet has role=dialog aria-modal=true (labelled)", dlg.count() == 1 and dlg.get_attribute("aria-labelledby"), dlg.count())
@@ -188,40 +189,39 @@ with sync_playwright() as p:
     for _ in range(4): pg.keyboard.press("Shift+Tab"); inside.append(pg.evaluate("!!document.activeElement.closest('[role=dialog]')"))
     chk("3c Tab / Shift+Tab stay inside the sheet", all(inside), inside)
     pg.keyboard.press("Escape"); time.sleep(0.3)
-    chk("3d Escape closes and returns focus to trigger", lb.count() == 0 and pg.evaluate("document.activeElement?.getAttribute('aria-label')") == "สถานะแผน")
+    chk("3d Escape closes and returns focus to trigger", lb.count() == 0 and pg.evaluate("document.activeElement?.id") == "remindBeforeSelect")
     trg.click(); time.sleep(0.5)
-    dbtn = pg.locator("button[aria-label='ลบแผน']").first; bb = dbtn.bounding_box(); sheet_top = dlg.bounding_box()["y"]
-    chk("3e delete button is above the sheet (test precondition)", bb["y"] + bb["height"] < sheet_top, (bb, sheet_top))
-    pg.touchscreen.tap(bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2); time.sleep(1.0)
-    chk("3f scrim tap over delete button closes the sheet WITHOUT deleting the plan", lb.count() == 0 and len(sql("select id from plans where title='R2-plan'")) == 1 and "/plans" in pg.url, {"open": lb.count(), "plans": len(sql("select id from plans where title='R2-plan'"))})
-    # tap over header icon link (page-level link under scrim)
-    trg.click(); time.sleep(0.5); lk = pg.locator("header a[href='/settings'], a[href='/settings']").first; lb_ = lk.bounding_box() if lk.count() else None
+    # เดิม: ปุ่มลบอยู่เหนือ sheet แล้วแตะ scrim ต้องไม่ลบ → ใช้แทน: แตะ scrim เหนือ sheet ต้องปิดโดยไม่บันทึกนัด
+    title_before = len(sql("select id from events where title like 'R2-scrim%'"))
+    sheet_top = dlg.bounding_box()["y"]
+    pg.fill("#title", "R2-scrim-probe")
+    pg.touchscreen.tap(195, max(10, sheet_top - 40)) if sheet_top > 60 else pg.mouse.click(640, 10)
+    time.sleep(1.0)
+    chk("3f scrim tap closes the sheet WITHOUT saving or navigating", lb.count() == 0 and len(sql("select id from events where title like 'R2-scrim%'")) == title_before and "/calendar/new" in pg.url, {"open": lb.count(), "url": pg.url})
+    # tap over header back link (page-level link under scrim)
+    trg.click(); time.sleep(0.5); lk = pg.locator("a[href^='/calendar?d=']").first; lb_ = lk.bounding_box() if lk.count() else None
     if lb_ and lb_["y"] + lb_["height"] < dlg.bounding_box()["y"]:
         pg.touchscreen.tap(lb_["x"] + lb_["width"] / 2, lb_["y"] + lb_["height"] / 2); time.sleep(1.0)
-        chk("3g scrim tap over a header link closes sheet WITHOUT navigating", lb.count() == 0 and path_of(pg) == "/plans", pg.url)
+        chk("3g scrim tap over a header link closes sheet WITHOUT navigating", lb.count() == 0 and "/calendar/new" in pg.url, pg.url)
     else:
         chk("3g (no header link above sheet; skipped)", True, "NOT TESTED")
         pg.keyboard.press("Escape")
     # label click while open (mobile: label under scrim; desktop: popover)
-    pg.goto(f"{BASE}/settings"); pg.wait_for_load_state("networkidle"); time.sleep(0.5)
-    sel = pg.locator("#reminderTime"); sel.scroll_into_view_if_needed(); sel.click(); time.sleep(0.4)
-    lab = pg.locator("label[for=reminderTime]"); lbx = lab.bounding_box(); sh_top = dlg.bounding_box()["y"]
+    pg.goto(f"{BASE}/calendar/new?d={D(20)}"); pg.wait_for_load_state("networkidle"); time.sleep(0.5)
+    sel = pg.locator("#remindBeforeSelect"); sel.scroll_into_view_if_needed(); sel.click(); time.sleep(0.4)
+    lab = pg.locator("label[for=remindBeforeSelect]"); lbx = lab.bounding_box(); sh_top = dlg.bounding_box()["y"]
+    if lbx["y"] + lbx["height"] >= sh_top:  # label อยู่ใต้ sheet: เลื่อนหน้าให้ label พ้นขอบบนของ sheet ก่อนเปิดใหม่
+        pg.keyboard.press("Escape"); time.sleep(0.3); lab.evaluate("e => window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 40)"); time.sleep(0.3); sel.click(); time.sleep(0.4); lbx = lab.bounding_box(); sh_top = dlg.bounding_box()["y"]
     if lbx["y"] + lbx["height"] < sh_top: pg.touchscreen.tap(lbx["x"] + lbx["width"] / 2, lbx["y"] + lbx["height"] / 2)
     else: lab.click(force=True)
-    time.sleep(0.8); chk("3h mobile: tapping the field's <Label> while open closes (does not reopen)", lb.count() == 0 and sel.get_attribute("aria-expanded") == "false", sel.get_attribute("aria-expanded"))
-    pd = ad; pd.goto(f"{BASE}/settings"); pd.wait_for_load_state("networkidle"); time.sleep(0.5); s2 = pd.locator("#reminderTime"); s2.click(); time.sleep(0.4)
-    open1 = pd.locator("[role=listbox]").count() == 1; pd.locator("label[for=reminderTime]").click(); time.sleep(0.6)
+    time.sleep(0.8); chk("3h mobile: tapping the field's <Label> while open closes (does not reopen)", lb.count() == 0 and sel.get_attribute("aria-expanded") == "false", {"expanded": sel.get_attribute("aria-expanded"), "label": lbx, "sheet_top": sh_top})
+    pd = ad; pd.goto(f"{BASE}/calendar/new?d={D(20)}"); pd.wait_for_load_state("networkidle"); time.sleep(0.5); s2 = pd.locator("#remindBeforeSelect"); s2.click(); time.sleep(0.4)
+    open1 = pd.locator("[role=listbox]").count() == 1; pd.locator("label[for=remindBeforeSelect]").click(); time.sleep(0.6)
     chk("3i desktop popover: clicking the <Label> while open closes (not reopen)", open1 and pd.locator("[role=listbox]").count() == 0 and s2.get_attribute("aria-expanded") == "false", s2.get_attribute("aria-expanded"))
-    pd.locator("label[for=reminderTime]").click(); time.sleep(0.5); chk("3i2 clicking label while closed opens it", pd.locator("[role=listbox]").count() == 1); pd.keyboard.press("Escape")
-    # stored value not in list
-    sql_exec("update users set checkin_reminder_time='18:30' where email=?", (EA,))
-    pg.goto(f"{BASE}/settings"); pg.wait_for_load_state("networkidle"); time.sleep(0.5)
-    shown = pg.locator("#reminderTime").inner_text().strip(); hv = pg.locator("input[name=reminderTime]").get_attribute("value")
-    pg.locator("#reminderTime").click(); time.sleep(0.4); opts = [o.inner_text().strip() for o in pg.locator("[role=option]").all()]; pg.keyboard.press("Escape"); time.sleep(0.3)
-    pg.click("button:has-text('บันทึกการตั้งค่า')"); pg.wait_for_load_state("networkidle"); time.sleep(0.8)
-    pg.goto(f"{BASE}/settings"); pg.wait_for_load_state("networkidle")
-    chk("3j stored off-list time 18:30 is shown (not blank/other), hidden value kept, saves unchanged", "18:30" in shown and hv == "18:30" and (sql("select checkin_reminder_time t from users where email=?", (EA,))[0]["t"] == "18:30") and "18:30" in pg.locator("#reminderTime").inner_text(), {"shown": shown, "hidden": hv, "opts": opts})
-    pg.screenshot(path=f"{SHOT}/p4r2-settings-offlist-mobile.png")
+    pd.locator("label[for=remindBeforeSelect]").click(); time.sleep(0.5); chk("3i2 clicking label while closed opens it", pd.locator("[role=listbox]").count() == 1); pd.keyboard.press("Escape")
+    # 3j (ค่าเก่าที่ไม่อยู่ในรายการเวลาเช็กอิน): เวลาเช็กอินเป็น radio แล้ว ไม่มี Select ให้ตรวจแบบเดิม → ไม่ได้ทดสอบ
+    chk("3j (stored off-list check-in time; control is now radio group; NOT TESTED)", True, "NOT TESTED")
+    pg.screenshot(path=f"{SHOT}/p4r2-settings-offlist-mobile.png") if False else None
 
     # ================= 4 calendar
     print("== 4 calendar", flush=True)
@@ -230,14 +230,14 @@ with sync_playwright() as p:
         chk(f"4a {u} -> 200 and renders calendar (falls back)", r.status == 200 and am.locator("#cal button[aria-haspopup=dialog]").count() == 1, {"status": r.status, "title": am.locator("#cal button[aria-haspopup=dialog]").inner_text() if am.locator("#cal button[aria-haspopup=dialog]").count() else None})
     pg = am; pg.goto(f"{BASE}/calendar"); pg.wait_for_load_state("networkidle"); time.sleep(0.8)
     trig = pg.locator("#cal button[aria-haspopup=dialog]"); trig.click(); time.sleep(0.5)
-    pd_ = pg.locator("[role=dialog]:has(h2:has-text('ไปที่เดือน'))"); nav = pg.locator("nav.fixed.bottom-0 a").first; nb = nav.bounding_box(); pb = pd_.bounding_box()
+    pd_ = pg.locator("[role=dialog]:has(h2:has-text('ไปที่เดือน'))"); nb = {"x": 185, "y": 790, "width": 20, "height": 20}; pb = pd_.bounding_box()  # มือถือไม่มีแถบเมนูล่างแล้ว → ใช้จุดบนขอบล่างจอแทน
     top = pg.evaluate("([x,y]) => { const e = document.elementFromPoint(x,y); return !!e.closest('[role=dialog]') || e.className.toString().includes('bg-black') }", [nb["x"] + nb["width"] / 2, nb["y"] + nb["height"] / 2])
-    chk("4b picker sheet/scrim above bottom nav (nav not hit-testable)", top and pb["y"] + pb["height"] >= 843, {"top_is_sheet_or_scrim": top, "sheet": pb})
+    chk("4b picker sheet/scrim covers bottom edge (no bottom nav now)", top and pb["y"] + pb["height"] >= 843, {"top_is_sheet_or_scrim": top, "sheet": pb})
     pg.screenshot(path=f"{SHOT}/p4r2-calendar-picker-mobile.png")
     pg.keyboard.press("Escape"); time.sleep(0.3); trig.click(); time.sleep(0.4)
     # sheet bottom covers nav fully; tap nav-link coordinates anyway
     pg.touchscreen.tap(nb["x"] + nb["width"] / 2, nb["y"] + nb["height"] / 2); time.sleep(0.8)
-    chk("4c tapping where the nav link is while sheet open does not navigate", path_of(pg) == "/calendar", pg.url)
+    chk("4c tapping the bottom edge while sheet open does not navigate", path_of(pg) == "/calendar", pg.url)
     # scrim above nav when sheet short? tap nav via hit at very bottom: covered above. now after confirm focus
     pg.goto(f"{BASE}/calendar"); pg.wait_for_load_state("networkidle"); time.sleep(0.5); trig.click(); time.sleep(0.4)
     ny = TODAY.year

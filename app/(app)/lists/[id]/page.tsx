@@ -1,79 +1,50 @@
 import { notFound } from "next/navigation";
-import { CheckCircle2, Circle, Trash2, Users } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
-import { BackButton } from "@/components/page-header";
-import { SubmitButton } from "@/components/submit-button";
-import { addItemAction, deleteItemAction, deleteListAction, toggleItemAction } from "@/app/actions";
-import { getCouple, getListWithItems, NotFoundError } from "@/lib/core";
+import { ListDetail } from "@/components/lists/list-detail";
+import { ListsIndex } from "@/components/lists/lists-index";
+import { PageHeader } from "@/components/page-header";
+import { PetSprite } from "@/components/pet/pet-sprite";
+import { RoomPage } from "@/components/room-page";
+import { getCouple, getLists, getListWithItems, NotFoundError, openItems } from "@/lib/core";
+import { getCharacters } from "@/lib/core/characters";
 import { db, requireActor } from "@/lib/server";
-import { formatDateTh } from "@/lib/time";
-import { cn } from "@/lib/utils";
+import { todayIn } from "@/lib/time";
 
 export default async function ListPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { actor } = await requireActor();
-  const [list, couple] = await Promise.all([
+  const [list, lists, open, couple, characters] = await Promise.all([
     getListWithItems(db(), actor, id).catch((e) => (e instanceof NotFoundError ? null : Promise.reject(e))),
+    getLists(db(), actor),
+    openItems(db(), actor, 8),
     getCouple(db(), actor),
+    getCharacters(db(), actor).catch(() => null),
   ]);
   if (!list || list.id !== id) notFound();
-  const nameOf = (uid: string | null) => couple.members.find((m) => m.id === uid)?.name;
+  const today = todayIn(actor.tz);
+  const left = list.items.filter((i) => !i.done).length;
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex items-center gap-2">
-        <BackButton href="/lists" label="กลับไปหน้ารายการ" />
-        <h1 className="flex-1 truncate text-2xl font-semibold">{list.name}</h1>
-        <form action={deleteListAction}>
-          <input type="hidden" name="id" value={list.id} />
-          <Button variant="ghost" size="sm" className="text-muted-foreground"><Trash2 /> ลบรายการ</Button>
-        </form>
+    <RoomPage
+      wide
+      floor={
+        <>
+          {list.items.length > 0 && (
+            <p className="white-paper mb-10 min-w-0 rounded-xl bg-card px-3 py-2 text-sm break-words text-card-foreground">{left > 0 ? "อย่าลืมขนมเรานะ" : "ครบแล้ว เก่งมาก"}</p>
+          )}
+          <PetSprite character={characters?.partner ? characters.partner.character : (characters?.me ?? null)} mood="happy" pose="stand" size={104} className="ml-auto shrink-0" />
+        </>
+      }
+    >
+      <div className="grid grid-cols-1 items-start lg:grid-cols-[1fr_1.35fr] lg:gap-10 [&>*]:min-w-0">
+        <div className="hidden lg:block">
+          <PageHeader level="h2" back={{ href: "/dashboard", label: "กลับหน้าแรก" }} title="รายการของเรา" description="ทำเสร็จหนึ่งอย่าง ได้ขนมหนึ่งชิ้น" />
+          <ListsIndex lists={lists} open={open} couple={couple} characters={characters} userId={actor.userId} today={today} current={list.id} />
+        </div>
+        {/* จอคอมมีหน้ารายการอยู่ข้าง ๆ แล้ว ไม่ต้องมีปุ่มกลับอันที่สอง */}
+        <div className="lg:[&_a[href='/lists']]:hidden">
+          <ListDetail list={list} couple={couple} characters={characters} userId={actor.userId} today={today} back={{ href: "/lists", label: "กลับไปหน้ารายการ" }} />
+        </div>
       </div>
-
-      <Card>
-        <CardContent>
-          <form action={addItemAction} className="flex flex-col gap-2 sm:flex-row">
-            <input type="hidden" name="listId" value={list.id} />
-            <Input name="text" placeholder="เพิ่มรายการ..." required className="shrink-0 sm:w-auto sm:flex-1 sm:shrink" />
-            <Select
-              name="assigneeId"
-              defaultValue=""
-              aria-label="มอบหมายให้"
-              icon={<Users />}
-              className="sm:w-40"
-              options={[{ value: "", label: "ไม่ระบุคน" }, ...couple.members.map((m) => ({ value: m.id, label: m.name }))]}
-            />
-            <Input name="dueDate" type="date" className="sm:w-40" />
-            <SubmitButton>เพิ่ม</SubmitButton>
-          </form>
-        </CardContent>
-      </Card>
-
-      <ul className="flex flex-col gap-2">
-        {list.items.length === 0 && <li className="text-sm text-muted-foreground">ยังไม่มีอะไรในรายการนี้</li>}
-        {list.items.map((it) => (
-          <li key={it.id} className="flex items-center gap-3 rounded-lg border bg-card px-3 py-2.5">
-            <form action={toggleItemAction} className="flex">
-              <input type="hidden" name="id" value={it.id} />
-              <input type="hidden" name="done" value={it.done ? "0" : "1"} />
-              <button aria-label={it.done ? "ยกเลิกเสร็จ" : "ทำเสร็จแล้ว"} className="flex">
-                {it.done ? <CheckCircle2 className="size-5 text-success" /> : <Circle className="size-5 text-muted-foreground hover:text-primary" />}
-              </button>
-            </form>
-            <span className={cn("min-w-0 flex-1 truncate text-sm", it.done && "text-muted-foreground line-through")}>{it.text}</span>
-            {it.dueDate && <Badge variant="outline">{formatDateTh(it.dueDate)}</Badge>}
-            {nameOf(it.assigneeId) && <Badge variant="secondary">{nameOf(it.assigneeId)}</Badge>}
-            <form action={deleteItemAction} className="flex">
-              <input type="hidden" name="id" value={it.id} />
-              <button aria-label="ลบ" className="flex text-muted-foreground hover:text-destructive"><Trash2 className="size-4" /></button>
-            </form>
-          </li>
-        ))}
-      </ul>
-    </div>
+    </RoomPage>
   );
 }

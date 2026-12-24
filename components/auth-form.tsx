@@ -27,14 +27,23 @@ export function ActionForm({
     <form action={formAction} className="flex flex-col gap-4">
       {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       {fields.map((f) => (
-        <div key={f.name} className="flex flex-col gap-2">
-          <Label htmlFor={f.name}>{f.label}</Label>
-          <Input id={f.name} name={f.name} type={f.type ?? "text"} placeholder={f.placeholder} required={f.required ?? true} autoComplete={f.autoComplete} max={f.max} />
+        <div key={f.name} className="flex min-w-0 flex-col gap-1.5">
+          <Label htmlFor={f.name} className="text-sm">{f.label}</Label>
+          <Input
+            id={f.name}
+            name={f.name}
+            type={f.type ?? "text"}
+            placeholder={f.placeholder}
+            required={f.required ?? true}
+            autoComplete={f.autoComplete}
+            max={f.max}
+            className="h-11 min-h-11 border-0 bg-muted px-3.5 text-base md:text-base focus-visible:ring-3 focus-visible:ring-ring/50"
+          />
           {f.hint && <p className="text-xs text-muted-foreground">{f.hint}</p>}
         </div>
       ))}
-      {state?.error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{state.error}</p>}
-      <SubmitButton className="w-full">{submit}</SubmitButton>
+      {state?.error && <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">{state.error}</p>}
+      <SubmitButton className="h-auto min-h-14 w-full rounded-[18px] text-[17px] font-semibold">{submit}</SubmitButton>
     </form>
   );
 }

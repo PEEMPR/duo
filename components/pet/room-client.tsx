@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Palette } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { ChevronLeft } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { RoomId, RoomPet, RoomQueueItem, RoomState } from "@/lib/core/pet";
 import { getRoomStateAction, markSeenAction, setRoomAction } from "@/app/(app)/room/actions";
 import { useRoomSocket } from "@/lib/realtime/client";
@@ -12,6 +12,7 @@ import { usePetBehavior, type PetBehavior } from "./behaviors";
 import { MemoryBubble } from "./memory-bubble";
 import { PetSprite } from "./pet-sprite";
 import { ROOM_META, RoomScene } from "./rooms";
+import { ROOM_PAPER } from "./rooms/paper";
 import { guideTarget, RoomGuideCard, RoomHelp, useRoomGuide } from "./room-guide";
 import { SpeechQueue } from "./speech-queue";
 
@@ -140,89 +141,40 @@ function PetButton({
   );
 }
 
-/** ปุ่มเลือกห้องเล็กๆ มุมขวาบนของฉาก → popover รายชื่อห้อง */
-function RoomPicker({ room, onPick, open, onOpenChange, highlight }: { room: RoomId; onPick: (r: RoomId) => void; open: boolean; onOpenChange: (o: boolean) => void; highlight?: boolean }) {
-  const setOpen = (v: boolean | ((o: boolean) => boolean)) => onOpenChange(typeof v === "function" ? v(open) : v);
-  const wrap = useRef<HTMLDivElement>(null);
-  const btn = useRef<HTMLButtonElement>(null);
-  const menuId = useId();
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => {
-      if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        setOpen(false);
-        btn.current?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open, onOpenChange]);
+/** แถบเลือกห้อง: วงสีของทั้ง 5 ห้อง */
+function RoomPicker({ room, onPick, highlight }: { room: RoomId; onPick: (r: RoomId) => void; highlight?: boolean }) {
   return (
     <div
-      ref={wrap}
-      className="absolute top-[2%] right-[2%] z-20"
-      onBlur={(e) => {
-        // relatedTarget=null (Safari ไม่โฟกัสปุ่มตอนคลิก) ปล่อยให้ pointerdown-outside จัดการ
-        if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false);
-      }}
+      role="group"
+      aria-label="เลือกห้อง"
+      className={cn(ROOM_PAPER, "flex items-center justify-between gap-0.5 rounded-full bg-card px-2 py-2 min-[360px]:px-3 text-card-foreground shadow-paper", highlight && "ring-3 ring-ring")}
     >
-      <button
-        ref={btn}
-        type="button"
-        aria-label={`เปลี่ยนห้อง (${ROOM_META[room].label})`}
-        aria-expanded={open}
-        aria-controls={menuId}
-        onClick={() => setOpen((o) => !o)}
-        className={cn("flex size-11 items-center justify-center rounded-full border border-card-foreground/25 bg-card text-card-foreground shadow-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring", highlight && "ring-2 ring-primary ring-offset-2 ring-offset-background")}
-      >
-        <Palette className="size-5" aria-hidden />
-      </button>
-      {open && (
-        <div id={menuId} role="group" aria-label="เลือกห้อง" className="absolute top-12 right-0 flex w-44 flex-col gap-0.5 rounded-2xl border bg-popover p-1.5 text-popover-foreground shadow-lg">
-          {ROOMS.map((id) => {
-            const meta = ROOM_META[id];
-            const selected = room === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => {
-                  onPick(id);
-                  setOpen(false);
-                  btn.current?.focus();
-                }}
-                className={cn(
-                  "flex min-h-11 items-center gap-2.5 rounded-xl px-2 text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
-                  selected && "bg-accent font-medium",
-                )}
-              >
-                <span
-                  aria-hidden
-                  className={cn("size-6 shrink-0 rounded-full border", selected && "ring-2 ring-primary ring-offset-1 ring-offset-background")}
-                  style={{ background: `linear-gradient(135deg, ${meta.swatch[0]} 50%, ${meta.swatch[1]} 50%)` }}
-                />
-                <span className="flex-1 text-left">{meta.label}</span>
-                {selected && <span aria-hidden className="text-primary">✓</span>}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {ROOMS.map((id) => {
+        const meta = ROOM_META[id];
+        const selected = room === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={selected}
+            aria-label={meta.label}
+            title={meta.label}
+            onClick={() => onPick(id)}
+            className={cn(
+              "flex size-11 min-w-0 shrink touch-manipulation items-center justify-center rounded-full border-2 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+              selected ? "border-card-foreground" : "border-transparent hover:bg-accent",
+            )}
+          >
+            <span aria-hidden className="size-8 shrink-0 rounded-full border border-card-foreground" style={{ background: `linear-gradient(135deg, ${meta.swatch[0]} 50%, ${meta.swatch[1]} 50%)` }} />
+          </button>
+        );
+      })}
     </div>
   );
 }
 
 /**
- * variant "room" = หน้าห้องของน้อง (ฉาก 5 ห้อง เลือกห้อง วิธีเล่น)
+ * variant "room" = หน้าห้องของน้องเต็มจอ (หัวหน้า ฉาก 5 ห้อง เลือกห้อง วิธีเล่น)
  * variant "home" = พื้นห้องของหน้าแรก: มีแค่พรม น้อง และปุ่ม ส่วนผนังหน้าแรกวาดเอง
  */
 export function RoomClient({ initial, tz, variant = "room" }: { initial: RoomState; tz: string; variant?: "room" | "home" }) {
@@ -247,7 +199,7 @@ export function RoomClient({ initial, tz, variant = "room" }: { initial: RoomSta
   queueRef.current = queue;
   const queueKey = useRef(0);
   const [roomError, setRoomError] = useState(false);
-  const [menu, setMenu] = useState<"picker" | "help" | null>(null); // เปิดได้ทีละอัน
+  const [helpOpen, setHelpOpen] = useState(false);
   const guide = useRoomGuide();
 
   const openQueue = useCallback((start: number, replay: boolean) => {
@@ -478,7 +430,7 @@ export function RoomClient({ initial, tz, variant = "room" }: { initial: RoomSta
   const guideBlocked = phase === "walking" || !!queue;
   const hint = guideTarget(guide, guideBlocked);
 
-  const petBottom = variant === "home" ? "bottom-[13%]" : "bottom-[3%]";
+  const petBottom = variant === "home" ? "bottom-[13%]" : "bottom-[14%]";
   // น้องของฉัน: ครึ่งขวา · หันซ้ายเข้าหาอีกตัว
   const myPet = (
     <div className={cn("absolute right-[6%] aspect-square w-[32%]", petBottom)}>
@@ -506,7 +458,7 @@ export function RoomClient({ initial, tz, variant = "room" }: { initial: RoomSta
   );
   const speaking = showPartner && phase === "here" && !!queue && state.queue.length > 0;
   const speech = speaking && (
-    <div className={cn("absolute left-[3%] z-10 w-[78%] max-w-[22rem]", variant === "home" ? "bottom-[88%]" : "bottom-[33%]")}>
+    <div className={cn("absolute left-[3%] w-[78%] max-w-[22rem]", variant === "home" ? "z-10 bottom-[88%]" : "z-20 bottom-full")}>
       <SpeechQueue
         key={queue.key}
         items={state.queue}
@@ -516,12 +468,13 @@ export function RoomClient({ initial, tz, variant = "room" }: { initial: RoomSta
         speaker={`น้องของ ${partnerName}`}
         onShown={onShown}
         onClose={() => setQueue(null)}
+        room={variant === "room"}
       />
     </div>
   );
   const partnerStatus = !partner ? (
     <p className="text-center text-sm text-muted-foreground">
-      <Link href="/settings" className="underline underline-offset-4 hover:decoration-2">
+      <Link href="/settings/home" className="underline underline-offset-4 hover:decoration-2">
         ชวนอีกฝ่ายเข้าคู่ในตั้งค่า
       </Link>
     </p>
@@ -529,11 +482,19 @@ export function RoomClient({ initial, tz, variant = "room" }: { initial: RoomSta
     <p className="text-center text-sm text-muted-foreground">วันนี้ {partnerName} ยังไม่ได้แวะมา</p>
   ) : null;
 
+  const partnerStatusText = !partner ? (
+    <Link href="/settings/home" className="inline-flex min-h-11 items-center rounded-md underline underline-offset-4 outline-none hover:decoration-2 focus-visible:ring-2 focus-visible:ring-ring">
+      ชวนอีกฝ่ายเข้าคู่ในตั้งค่า
+    </Link>
+  ) : !partner.present ? (
+    `วันนี้ ${partnerName} ยังไม่ได้แวะมา`
+  ) : null;
+
   if (variant === "home") {
     return (
       <div className="overflow-x-clip">
-        <div className="relative mx-auto max-w-md px-5">
-          <div className="relative -mx-5 aspect-[390/178]">
+        <div className="relative mx-auto max-w-md px-5 lg:flex lg:max-w-4xl lg:items-end lg:justify-center lg:gap-10">
+          <div className="relative -mx-5 aspect-[390/178] lg:mx-0 lg:w-[34rem] lg:shrink">
             <svg viewBox="0 0 390 178" className="absolute inset-0 size-full" aria-hidden focusable="false">
               <ellipse cx="195" cy="136" rx="176" ry="34" fill="var(--pop)" />
               <ellipse cx="195" cy="136" rx="148" ry="25" fill="none" stroke="#ffffff" strokeWidth="2.5" strokeDasharray="7 9" />
@@ -547,54 +508,83 @@ export function RoomClient({ initial, tz, variant = "room" }: { initial: RoomSta
               </div>
             )}
           </div>
-          <div className="mt-3 flex flex-col gap-3">
+          <div className="mt-3 flex flex-col gap-3 lg:w-52 lg:shrink-0 lg:pb-3">
             {partnerStatus}
-            <ActionsBar state={state} onChange={setState} floating />
+            <ActionsBar state={state} onChange={setState} floating column />
           </div>
         </div>
       </div>
     );
   }
 
+  const meta = ROOM_META[state.room] ?? ROOM_META.bedroom;
+  const pill = cn(ROOM_PAPER, "mx-auto max-w-full rounded-2xl bg-card px-4 text-center text-sm break-words text-card-foreground shadow-paper-sm");
+
   return (
-    <div className="flex flex-col gap-4">
-      {/* ฉาก 390:520 · wrapper ไม่ clip เพื่อให้ popover เลือกห้องล้นออกได้ */}
-      <div className="relative">
-      <div className="relative aspect-[390/520] w-full overflow-hidden rounded-3xl border bg-card shadow-sm">
-        <div className="absolute inset-0" aria-hidden>
-          <RoomScene room={state.room} />
+    // data-room-home: layout ถอดระยะขอบของ <main> และซ่อนน้องมุมจอ
+    <div data-room-home className="flex min-h-dvh justify-center overflow-x-clip" style={{ background: meta.wall, "--room-ink": meta.ink } as CSSProperties}>
+      <div className="flex min-h-dvh w-full max-w-[480px] min-w-0 flex-col max-md:overflow-clip">
+        <header className="relative z-30 flex items-start gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] text-(--room-ink)">
+          <Link
+            href="/dashboard"
+            aria-label="กลับหน้าแรก"
+            className={cn(ROOM_PAPER, "flex size-11 shrink-0 items-center justify-center rounded-full bg-card text-card-foreground shadow-paper-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring")}
+          >
+            <ChevronLeft className="size-5" aria-hidden />
+          </Link>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-2xl leading-tight font-bold break-words">ห้องของน้อง</h1>
+            <p className="text-sm break-words">{meta.label}</p>
+          </div>
+          <RoomHelp open={helpOpen} onOpenChange={setHelpOpen} onRestart={guide.restart} />
+        </header>
+
+        {/* ของบนผนัง */}
+        <div className="relative z-10 flex flex-col gap-3 px-4 pt-3">
+          <RoomPicker room={state.room} onPick={pickRoom} highlight={hint === "picker"} />
+          {roomError && (
+            <p role="alert" className={cn(pill, "py-2 text-destructive")}>
+              เปลี่ยนห้องไม่สำเร็จ ลองอีกครั้งนะ
+            </p>
+          )}
+          <div className="w-[75%] min-w-0 empty:hidden">
+            <MemoryBubble memory={state.memory} onSeen={queueSeen} framed />
+          </div>
+          <RoomGuideCard guide={guide} blocked={guideBlocked} reducedMotion={reduced} />
         </div>
 
-        {myPet}
-        <div className="absolute top-[4%] left-[3%] w-[60%]">
-          <MemoryBubble memory={state.memory} onSeen={queueSeen} />
+        <div className="flex-1" />
+        {partnerStatusText && (
+          <div className="relative z-10 flex px-4 pb-2">
+            <p className={cn(pill, !partner ? "py-0" : "py-2")}>{partnerStatusText}</p>
+          </div>
+        )}
+
+        {/* พื้นห้องที่น้องยืน: ฉาก 390:520 ชิดขอบล่างของช่องนี้ ส่วนผนังล้นขึ้นด้านบน */}
+        <div className="relative aspect-[390/154] w-full shrink-0">
+          {/* จอคอม: บัวผนังกับพื้นยาวเต็มห้อง (ตำแหน่งบัวและร่องไม้ตรงกับ SceneFrame) */}
+          <div aria-hidden className="absolute bottom-0 left-1/2 hidden h-full w-[200vw] -translate-x-1/2 md:block" style={{ background: `linear-gradient(to bottom, ${[["trim", 0, 7.8], ["floor", 7.8, 33.1], ["line", 33.1, 34.4], ["floor", 34.4, 61.7], ["line", 61.7, 63], ["floor", 63, 90.3], ["line", 90.3, 91.6], ["floor", 91.6, 100]].map(([c, from, to]) => `${meta[c as "trim" | "floor" | "line"]} ${from}% ${to}%`).join(", ")})` }} />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 aspect-[390/520]" aria-hidden>
+            <RoomScene room={state.room} />
+          </div>
+          {myPet}
+          {partnerPet}
+          {speech}
         </div>
 
-        {partnerPet}
-        {speech}
-      </div>
-      <RoomHelp open={menu === "help"} onOpenChange={(o) => setMenu(o ? "help" : null)} onRestart={guide.restart} />
-      <RoomPicker
-        room={state.room}
-        onPick={pickRoom}
-        open={menu === "picker"}
-        onOpenChange={(o) => setMenu(o ? "picker" : null)}
-        highlight={hint === "picker"}
-      />
-      </div>
-
-      <RoomGuideCard guide={guide} blocked={guideBlocked} reducedMotion={reduced} />
-
-      {partnerStatus}
-
-      {roomError && (
-        <p role="alert" className="-mt-2 text-center text-xs text-destructive">
-          เปลี่ยนห้องไม่สำเร็จ ลองอีกครั้งนะ
-        </p>
-      )}
-
-      <div className={cn("rounded-2xl", hint === "actions" && "ring-2 ring-primary ring-offset-2 ring-offset-background")}>
-        <ActionsBar state={state} onChange={setState} />
+        {/* พื้นต่อลงไปใต้ปุ่ม จอสูงเว้นพื้นเพิ่มให้แผงอาหาร */}
+        <div
+          className="relative z-10 shrink-0 px-4 pt-[clamp(0.5rem,calc(100dvh-40rem),5.5rem)] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        >
+          <div
+            aria-hidden
+            className="absolute inset-y-0 left-1/2 -z-10 w-full -translate-x-1/2 md:w-[200vw]"
+            style={{ background: `repeating-linear-gradient(to bottom, transparent 0 40px, ${meta.line} 40px 42px) ${meta.floor}` }}
+          />
+          <div className={cn("rounded-2xl", hint === "actions" && "ring-3 ring-ring ring-offset-2")}>
+            <ActionsBar state={state} onChange={setState} floating room />
+          </div>
+        </div>
       </div>
     </div>
   );

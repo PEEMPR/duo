@@ -15,7 +15,7 @@ function urlB64ToUint8Array(base64: string) {
 
 export function PushSetup({ vapidPublicKey }: { vapidPublicKey: string | null }) {
   const [state, setState] = useState<State>("loading");
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
   const [pending, start] = useTransition();
 
   useEffect(() => {
@@ -46,11 +46,11 @@ export function PushSetup({ vapidPublicKey }: { vapidPublicKey: string | null })
           (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8Array(vapidPublicKey!) }));
         const json = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
         const r = await savePushSubscriptionAction(json, navigator.userAgent);
-        if ("error" in r && r.error) return setMsg(r.error);
+        if ("error" in r && r.error) return setMsg({ text: r.error, error: true });
         setState("on");
-        setMsg("เปิดแล้ว ลองกด “ส่งทดสอบ” ได้เลย");
+        setMsg({ text: "เปิดแล้ว ลองกด “ส่งทดสอบ” ได้เลย" });
       } catch (e) {
-        setMsg(`เปิดไม่สำเร็จ: ${(e as Error).message}`);
+        setMsg({ text: `เปิดไม่สำเร็จ: ${(e as Error).message}`, error: true });
       }
     });
 
@@ -63,13 +63,13 @@ export function PushSetup({ vapidPublicKey }: { vapidPublicKey: string | null })
         await sub.unsubscribe();
       }
       setState("off");
-      setMsg("ปิดการแจ้งเตือนบนเครื่องนี้แล้ว");
+      setMsg({ text: "ปิดการแจ้งเตือนบนเครื่องนี้แล้ว" });
     });
 
   const test = () =>
     start(async () => {
       const r = await sendTestPushAction();
-      setMsg("error" in r && r.error ? r.error : "ส่งแล้ว รอสักครู่นะ 🔔");
+      setMsg("error" in r && r.error ? { text: r.error, error: true } : { text: "ส่งแล้ว รอสักครู่นะ 🔔" });
     });
 
   const box = (text: string) => <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">{text}</p>;
@@ -82,18 +82,24 @@ export function PushSetup({ vapidPublicKey }: { vapidPublicKey: string | null })
       {state === "unsupported" && box("เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน ลองใช้ Chrome, Edge หรือ Safari เวอร์ชันล่าสุด")}
       {state === "denied" && box("การแจ้งเตือนถูกปิดไว้ในตั้งค่าของเครื่อง/เบราว์เซอร์ เปิดอนุญาตให้ Duo ก่อน แล้วกลับมาที่หน้านี้")}
       {state === "off" && (
-        <Button onClick={enable} disabled={pending} className="w-fit">
+        <Button onClick={enable} disabled={pending} className="h-auto min-h-11 w-full whitespace-normal">
           {pending ? <Loader2 className="animate-spin" /> : <BellRing />} เปิดการแจ้งเตือนบนเครื่องนี้
         </Button>
       )}
       {state === "on" && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="flex items-center gap-1.5 text-sm font-medium text-success"><BellRing className="size-4" /> เปิดอยู่บนเครื่องนี้</span>
-          <Button variant="secondary" size="sm" onClick={test} disabled={pending}><Send /> ส่งทดสอบ</Button>
-          <Button variant="ghost" size="sm" onClick={disable} disabled={pending}><BellOff /> ปิดบนเครื่องนี้</Button>
-        </div>
+        <>
+          <p className="text-base font-bold">เปิดอยู่บนเครื่องนี้</p>
+          <div className="grid grid-cols-2 gap-2">
+            <Button onClick={test} disabled={pending} className="h-auto min-h-11 min-w-0 whitespace-normal"><Send /> ส่งทดสอบ</Button>
+            <Button variant="secondary" onClick={disable} disabled={pending} className="h-auto min-h-11 min-w-0 bg-muted whitespace-normal"><BellOff /> ปิดบนเครื่องนี้</Button>
+          </div>
+        </>
       )}
-      {msg && <p className="text-sm text-muted-foreground">{msg}</p>}
+      {msg && (
+        <p role={msg.error ? "alert" : "status"} className={msg.error ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>
+          {msg.text}
+        </p>
+      )}
     </div>
   );
 }

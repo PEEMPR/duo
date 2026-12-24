@@ -66,25 +66,27 @@ with sync_playwright() as p:
     print("== setup", flush=True)
     Ax, a = signup("Aom", EA, "A"); PUMP.append(a)
     a.fill("#name", "R3 QA"); a.fill("#anniversary", "2023-02-14"); a.locator("form").first.locator("button[type=submit]").click(); a.wait_for_url(re.compile("/dashboard|/calendar"))
-    a.goto(f"{BASE}/settings"); a.wait_for_load_state("networkidle"); a.fill("#birthday", f"1995-{D(5)[5:]}")
+    a.goto(f"{BASE}/settings/profile"); a.wait_for_load_state("networkidle"); a.fill("#birthday", f"1995-{D(5)[5:]}")
     if not a.locator("input[name=showBirthday]").is_checked(): a.locator("input[name=showBirthday]").check()
     a.locator("form:has(#birthday) button[type=submit]").click(); a.wait_for_load_state("networkidle"); time.sleep(0.4)
     for t, s0, e0 in EV:
-        a.goto(f"{BASE}/calendar?d={D(s0)}"); a.wait_for_load_state("networkidle"); a.fill("#title", t); a.fill("#date", D(s0))
+        a.goto(f"{BASE}/calendar/new?d={D(s0)}"); a.wait_for_load_state("networkidle"); a.fill("#title", t); a.fill("#date", D(s0))
         if e0 is not None: a.fill("#endDate", D(e0))
-        with a.expect_response(lambda r: r.request.method == "POST", timeout=20000): a.click("button:has-text('บันทึกนัด')")
+        with a.expect_response(lambda r: r.request.method == "POST", timeout=20000): a.click("button:has-text('จดลงปฏิทิน')")
         a.wait_for_load_state("networkidle"); time.sleep(0.3)
-    chk("0 seeded", len(sql("select id from events where title like 'R3-%'")) == len(EV), len(EV))
+    chk("0 seeded", len(sql(f"select e.id from events e join couple_members cm on cm.couple_id=e.couple_id join users u on u.id=cm.user_id where u.email='{EA}' and e.title like 'R3-%'")) == len(EV), len(EV))
     am_x, am = login(EA, "m", "AM"); ad_x, ad = login(EA, "d", "AD")
 
-    def card(pg): return pg.locator("[data-slot=card]:has([data-slot=card-title]:has-text('กิจกรรมของเรา'))")
+    def card(pg): return pg.locator("div.flex.min-w-0.flex-col.gap-3").first
     def chip(pg, label): return pg.locator(f"[role=radio]:has-text('{label}')").first
     def vis_rows(pg): return pg.evaluate("""() => [...document.querySelectorAll('section[aria-label] li a')].filter(a => a.getClientRects().length > 0).map(a => ({t: (a.innerText.match(/R3-[\\w-]+/) || [null])[0], bd: !!a.querySelector('svg[aria-label=วันเกิด]'), href: a.getAttribute('href')}))""")
-    def vis_h3(pg): return pg.evaluate("() => [...document.querySelectorAll('section[aria-label] h3')].filter(h => h.getClientRects().length > 0).map(h => h.textContent.trim())")
+    def vis_h3(pg): return pg.evaluate("() => [...document.querySelectorAll('section[aria-label] h2')].filter(h => h.getClientRects().length > 0).map(h => h.textContent.trim())")
     def titles(pg): return pg.evaluate("""() => [...document.querySelectorAll('section[aria-label] li a')].map(a => (a.innerText.match(/R3-[\\w-]+/) || [null])[0]).filter(Boolean)""")
-    def summary(pg): return pg.locator("p[aria-live=polite]").inner_text().strip()
+    def summary(pg): return pg.locator("div[aria-live=polite]").first.inner_text(timeout=1500).strip()
     def settle(pg): time.sleep(0.4); wait(lambda: "กำลังโหลด" not in summary(pg), 8); time.sleep(0.2)
     def seeall(pg): return pg.locator("a:has-text('ดูทั้งหมด')")
+    def _txt(l): return (l.first.text_content(timeout=1500) or "") if l.count() else ""
+    def _href(l): return l.first.get_attribute("href", timeout=1500) if l.count() else None
     def checked(pg): return pg.evaluate("() => document.querySelector('[role=radio][aria-checked=true]')?.textContent")
     def load_all(pg):
         for _ in range(6):
@@ -92,58 +94,51 @@ with sync_playwright() as p:
             if not bt.count(): break
             bt.click(); settle(pg)
 
-    # ===== 1 mobile card
-    print("== 1 mobile dashboard card", flush=True)
-    pg = am; pg.goto(f"{BASE}/dashboard"); pg.wait_for_load_state("networkidle"); time.sleep(3.0)
+    # ===== 1 มือถือ (การ์ดตัวอย่าง 5 แถวบนหน้าแรกถูกถอดแล้ว: /agenda โชว์ชุดแรก 20 นัดเต็ม ๆ)
+    print("== 1 mobile first page", flush=True)
+    pg = am; pg.goto(f"{BASE}/agenda"); pg.wait_for_load_state("networkidle"); time.sleep(3.0)
     ov = pg.evaluate("[document.documentElement.scrollWidth, innerWidth]")
     chk("1a no horizontal overflow (scrollWidth 390)", ov == [390, 390], ov)
-    vr = vis_rows(pg); vh = vis_h3(pg)
-    exp5 = expect(frm=D(0))
-    all_rows = pg.evaluate("[...document.querySelectorAll('section[aria-label] li a')].length")
-    chk("1b only 5 rows visible (events+birthdays); more rows exist but hidden", len(vr) == 5 and all_rows > 5, {"visible": len(vr), "all": all_rows, "rows": [r["t"] or "BD" for r in vr]})
-    sec_vis = pg.evaluate("() => [...document.querySelectorAll('section[aria-label]:has(h3)')].map(s => [s.getClientRects().length > 0, [...s.querySelectorAll('li a')].filter(a => a.getClientRects().length > 0).length, s.querySelector('h3').getClientRects().length > 0])")
-    chk("1c month headers only for sections with visible rows", all((v == (n > 0)) and (h == v) for v, n, h in sec_vis), sec_vis[:4])
-    evs = [r["t"] for r in vr if r["t"]]
-    chk("1d the 5 visible rows are the first 5 in order (A's birthday is on day +5, after them)", evs == exp5[:5], evs)
-    chk("1e no 'โหลดเพิ่ม' visible on mobile", not pg.locator("button:has-text('โหลดเพิ่ม')").is_visible() if pg.locator("button:has-text('โหลดเพิ่ม')").count() else True)
-    sa = seeall(pg); chk("1f 'ดูทั้งหมด (20+)' button -> /agenda (default filter)", sa.count() == 1 and sa.is_visible() and re.fullmatch(r"ดูทั้งหมด \(20\+\)", sa.inner_text().strip()) and sa.get_attribute("href") == "/agenda", (sa.inner_text(), sa.get_attribute("href")))
-    card(pg).scroll_into_view_if_needed(); card(pg).screenshot(path=f"{SHOT}/p4r3-dashboard-card-mobile.png")
-    hrefs = {}
+    vr = vis_rows(pg); evs = [r["t"] for r in vr if r["t"]]
+    chk("1b first page: 20 events in order + A's birthday, none hidden", evs == expect(frm=D(0))[:20] and sum(1 for r in vr if r["bd"]) == 1, {"rows": [r["t"] or "BD" for r in vr]})
+    bi = [r["bd"] for r in vr].index(True)
+    chk("1c birthday (day +5) sits right before that day's event", vr[bi + 1]["t"] == "R3-f04", [r["t"] for r in vr[max(0, bi - 1):bi + 2]])
+    sec_n = pg.evaluate("() => [...document.querySelectorAll('section[aria-label]:has(h2)')].map(s => [parseInt(s.querySelector('h2 span:last-child').textContent), [...s.querySelectorAll('li a')].filter(a => !a.querySelector('svg[aria-label=วันเกิด]')).length])")
+    chk("1d month header count == events listed in that month", bool(sec_n) and all(n == c for n, c in sec_n), sec_n)
+    chk("1e 'โหลดเพิ่ม' offered while more pages exist", pg.locator("button:has-text('โหลดเพิ่ม')").is_visible())
+    got = {}
     for lab, fid in (("เดือนนี้", "month"), ("3 เดือน", "m3"), ("6 เดือน", "m6"), ("ที่ผ่านมา", "past")):
-        chip(pg, lab).click(); settle(pg); vr = vis_rows(pg); sa = seeall(pg)
-        hrefs[fid] = (len(vr), sa.get_attribute("href") if sa.count() else None, [r["t"] for r in vr if r["t"]][:2])
-    chk("1g chips update preview + button href (f=month/m3/m6/past)", hrefs["m3"][1] == "/agenda?f=m3" and hrefs["m6"][1] == "/agenda?f=m6" and hrefs["past"][1] == "/agenda?f=past" and hrefs["past"][0] == 5 and hrefs["m3"][2][:1] == [expect(frm=D(0))[0]] and hrefs["past"][2][:1] == ["R3-past0"], hrefs)
-    chip(pg, "ทั้งหมดที่กำลังมา").click(); settle(pg)
-    chip(pg, "กำหนดเอง").click(); time.sleep(0.4)
-    sh = pg.locator("[role=dialog][aria-modal=true]:has(h3:has-text('เลือกช่วงวันที่'))"); ins = sh.locator("input[type=date]"); ins.nth(0).fill(D(10)); ins.nth(1).fill(D(30)); sh.locator("button:has-text('ดูนัดในช่วงนี้')").click(); settle(pg)
-    sa = seeall(pg); vr = vis_rows(pg)
-    chk("1h custom range -> preview shows range start; button href adds from/to", sa.get_attribute("href") == f"/agenda?f=custom&from={D(10)}&to={D(30)}" and len(vr) == 5 and vr[0]["t"] == expect(frm=D(10), to=D(30))[0] or [r["t"] for r in vr if r["t"]][:1] == expect(frm=D(10), to=D(30))[:1], {"href": sa.get_attribute("href"), "rows": [r["t"] for r in vr]})
-    sa.click(); pg.wait_for_url(re.compile("/agenda")); pg.wait_for_load_state("networkidle"); time.sleep(1.0)
-    chk("1i tapping ดูทั้งหมด opens /agenda with the custom filter selected", checked(pg) == "กำหนดเอง" and qs(pg).get("f") == ["custom"], pg.url)
+        chip(pg, lab).click(); settle(pg); got[fid] = [r["t"] for r in vis_rows(pg) if r["t"]][:1]
+    chk("1g chips update the list", got["m3"] == got["m6"] == expect(frm=D(0))[:1] and got["past"] == ["R3-past0"] and got["month"] == expect(frm=TODAY.replace(day=1).isoformat())[:1], got)
+    pg.goto(f"{BASE}/calendar"); pg.wait_for_load_state("networkidle"); sa = seeall(pg)
+    chk("1f calendar 'ดูทั้งหมด' -> /agenda (default filter)", sa.count() == 1 and sa.is_visible() and _href(sa) == "/agenda", (_txt(sa), _href(sa)))
+    sa.first.click(); pg.wait_for_url(re.compile("/agenda")); pg.wait_for_load_state("networkidle"); time.sleep(1.0)
+    chk("1i tapping it opens /agenda with 'ทั้งหมดที่กำลังมา'", checked(pg) == "ทั้งหมดที่กำลังมา", pg.url)
 
     # ===== 2 desktop card
     print("== 2 desktop card", flush=True)
-    pg = ad; pg.goto(f"{BASE}/dashboard"); pg.wait_for_load_state("networkidle"); time.sleep(3.0)
+    pg = ad; pg.goto(f"{BASE}/agenda"); pg.wait_for_load_state("networkidle"); time.sleep(3.0)
     box = pg.evaluate("() => { const e = document.querySelector('[aria-busy]'); const s = getComputedStyle(e); return [s.overflowY, e.clientHeight, e.scrollHeight] }")
-    chk("2a desktop card: scroll box with 20 rows + โหลดเพิ่ม, no 'ดูทั้งหมด' button visible", box[0] == "auto" and box[2] > box[1] and len(vis_rows(pg)) >= 20 and pg.locator("button:has-text('โหลดเพิ่ม')").is_visible() and not (seeall(pg).count() and seeall(pg).is_visible()), {"box": box, "rows": len(vis_rows(pg))})
+    chk("2a desktop: list flows in the page with 20 rows + โหลดเพิ่ม, no 'ดูทั้งหมด' button", box[0] == "visible" and len(vis_rows(pg)) >= 20 and pg.locator("button:has-text('โหลดเพิ่ม')").is_visible() and not (seeall(pg).count() and seeall(pg).is_visible()), {"box": box, "rows": len(vis_rows(pg))})
     pg.locator("button:has-text('โหลดเพิ่ม')").click(); settle(pg); t = titles(pg)
     chk("2b desktop โหลดเพิ่ม loads more, no duplicates", len(t) > 20 and len(set(t)) == len(t), len(t))
-    card(pg).scroll_into_view_if_needed(); card(pg).screenshot(path=f"{SHOT}/p4r3-dashboard-card-desktop.png")
+    card(pg).scroll_into_view_if_needed(); card(pg).screenshot(path=f"{SHOT}/p4r3-agenda-list-desktop.png")
 
     # ===== 3 /agenda
     print("== 3 /agenda", flush=True)
     for kind, pg in (("mobile", am), ("desktop", ad)):
         pg.goto(f"{BASE}/agenda"); pg.wait_for_load_state("networkidle"); time.sleep(2.0)
-        h1 = pg.locator("h1, h2").filter(has_text="กิจกรรมของเรา").first; back = pg.locator("a:has-text('← ภาพรวม')")
-        chk(f"3a [{kind}] header 'กิจกรรมของเรา' + '← ภาพรวม' link -> /dashboard", h1.count() == 1 and back.count() == 1 and back.get_attribute("href") == "/dashboard", (h1.count(), back.get_attribute("href") if back.count() else None))
+        h1 = pg.locator("h1, h2").filter(has_text="กิจกรรมของเรา").first; back = pg.locator("a[aria-label='กลับไปหน้าปฏิทิน']")
+        chk(f"3a [{kind}] header 'กิจกรรมของเรา' + back link -> /calendar", h1.count() == 1 and back.count() == 1 and back.get_attribute("href") == "/calendar", (h1.count(), back.get_attribute("href") if back.count() else None))
         ov = pg.evaluate("() => { const e = document.querySelector('[aria-busy]'); const s = getComputedStyle(e); return [s.overflowY, s.maxHeight, document.documentElement.scrollWidth, innerWidth] }")
         chk(f"3b [{kind}] list flows in page (no inner scroll box), no h-overflow", ov[0] == "visible" and ov[2] <= ov[3] + 1, ov)
         first = titles(pg); chk(f"3c [{kind}] first page 20 events", len(first) == 20 and first == expect(frm=D(0))[:20], len(first))
         pg.locator("button:has-text('โหลดเพิ่ม')").click(); settle(pg); t2 = titles(pg)
         chk(f"3d [{kind}] โหลดเพิ่ม adds 20 more, no duplicates, in order", len(t2) == 40 and len(set(t2)) == 40 and t2 == expect(frm=D(0))[:40], len(t2))
         load_all(pg); t3 = titles(pg); chk(f"3e [{kind}] load all remaining = all 45 upcoming", t3 == expect(frm=D(0)) and len(t3) == 45, len(t3))
-        corner = pg.locator("a[aria-label^='ไปห้องของน้อง']")
-        chk(f"3f [{kind}] pet corner visible on /agenda", corner.count() == 1 and corner.first.is_visible(), corner.count())
+        # น้องมุมจอ: มือถือไม่มีแล้ว · จอ >=768 อยู่ในตู้เมนูข้าง (ลิงก์ไป /dashboard)
+        corner = pg.locator("a[aria-label^='กลับหน้าแรก']")
+        chk(f"3f [{kind}] pet corner in side menu: visible on desktop only", (corner.count() >= 1 and corner.first.is_visible()) == (kind == "desktop"), corner.count())
         r0 = pg.evaluate("[...document.querySelectorAll('section[aria-label] li a')].filter(a => /R3-f05/.test(a.innerText)).map(a => a.getAttribute('href'))")
         chk(f"3g [{kind}] rows link to /calendar?m=&d=", r0 == [f"/calendar?m={D(6)[:7]}&d={D(6)}"], r0)
         pg.screenshot(path=f"{SHOT}/p4r3-agenda-{kind}.png")
@@ -164,19 +159,17 @@ with sync_playwright() as p:
     chk("3k reload keeps filter (past)", checked(pg) == "ที่ผ่านมา" and "f=past" in pg.url, pg.url)
     chip(pg, "กำหนดเอง").click(); time.sleep(0.4); sh = pg.locator("[role=dialog][aria-modal=true]:has(h3:has-text('เลือกช่วงวันที่'))"); ins = sh.locator("input[type=date]"); ins.nth(0).fill(D(3)); ins.nth(1).fill(D(9)); sh.locator("button:has-text('ดูนัดในช่วงนี้')").click(); settle(pg)
     chk("3l custom via sheet writes from/to to URL", qs(pg).get("f") == ["custom"] and qs(pg).get("from") == [D(3)] and qs(pg).get("to") == [D(9)], pg.url)
-    # sticky headers vs mobile app header
+    # หัวเดือนติดขอบบนของจอ (มือถือไม่มีแถบหัวแอปแล้ว)
     pg = am; pg.goto(f"{BASE}/agenda"); pg.wait_for_load_state("networkidle"); time.sleep(1.5); load_all(pg)
-    hdr = pg.evaluate("() => { const h = document.querySelector('header.sticky'); const r = h.getBoundingClientRect(); return {h: r.height, top: r.top, bottom: r.bottom} }")
-    stick = pg.evaluate("() => { const h3 = document.querySelector('section[aria-label] h3'); return {top: getComputedStyle(h3).top, pos: getComputedStyle(h3).position} }")
-    pg.evaluate("window.scrollTo(0, 900)"); time.sleep(0.5)
-    pos = pg.evaluate("() => [...document.querySelectorAll('section[aria-label] h3')].map(h => { const r = h.getBoundingClientRect(); return {t: h.textContent.slice(0, 18), top: Math.round(r.top), bottom: Math.round(r.bottom)} }).filter(x => x.top < 140 && x.bottom > 0)")
-    hb = hdr["bottom"]; ok_s = all(x["top"] >= hb - 0.5 for x in pos if x["bottom"] > 0 and x["top"] < 140) and bool(pos)
-    cover = pg.evaluate("([x,y]) => { const e = document.elementFromPoint(x, y); return e.closest('header') ? 'header' : (e.closest('h3') ? 'h3' : e.tagName) }", [60, hb + 4])
-    chk("3m sticky month header sits below the mobile app header (not hidden under it)", stick["pos"] == "sticky" and ok_s and cover == "h3", {"header_h": hdr["h"], "header_bottom": hb, "sticky_top": stick["top"], "stuck_h3": pos[:3], "hit_below_header": cover})
+    chk("3m [mobile] no app header on /agenda", pg.locator("header.sticky").count() == 0)
+    stuck = pg.evaluate("""async () => { const sec = [...document.querySelectorAll('section[aria-label]:has(h2)')].sort((x, y) => y.offsetHeight - x.offsetHeight)[0]; const h = sec.querySelector('h2');
+        window.scrollTo(0, sec.getBoundingClientRect().top + scrollY + sec.offsetHeight / 2); await new Promise(r => setTimeout(r, 400));
+        const r = h.getBoundingClientRect(); const e = document.elementFromPoint(60, r.top + r.height - 8); return { pos: getComputedStyle(h).position, top: Math.round(r.top), text: h.textContent, hit: !!e?.closest('h2') } }""")
+    chk("3m2 month header stays pinned at the top mid-month and is not covered", stuck["pos"] == "sticky" and stuck["top"] == 0 and stuck["hit"], stuck)
     pg.screenshot(path=f"{SHOT}/p4r3-agenda-sticky-mobile.png")
     pd = ad; pd.goto(f"{BASE}/agenda"); pd.wait_for_load_state("networkidle"); time.sleep(1.5); load_all(pd); pd.evaluate("window.scrollTo(0, 900)"); time.sleep(0.4)
-    dpos = pd.evaluate("() => [...document.querySelectorAll('section[aria-label] h3')].map(h => Math.round(h.getBoundingClientRect().top)).filter(t => t >= -2 && t < 120)")
-    chk("3n desktop sticky header pinned at top (no mobile header)", dpos and min(dpos) <= 2 and pd.locator("header.sticky").evaluate("e => getComputedStyle(e).display") == "none", {"tops": dpos[:3]})
+    dpos = pd.evaluate("() => [...document.querySelectorAll('section[aria-label] h2')].map(h => Math.round(h.getBoundingClientRect().top)).filter(t => t >= -2 && t < 120)")
+    chk("3n desktop sticky header pinned at top (no mobile header)", dpos and min(dpos) <= 2 and pd.evaluate("() => { const e = document.querySelector('header.sticky'); return e ? getComputedStyle(e).display : 'none' }") == "none", {"tops": dpos[:3]})
     # empty state on /agenda
     am.goto(f"{BASE}/agenda?f=custom&from={D(400)}&to={D(401)}"); am.wait_for_load_state("networkidle"); time.sleep(1.2)
     chk("3o empty range on /agenda shows empty state", am.locator("text=ไม่มีนัดในช่วงนี้").count() >= 1)

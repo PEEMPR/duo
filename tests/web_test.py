@@ -23,7 +23,7 @@ with sync_playwright() as p:
     a.fill("#name", "ME & You"); a.fill("#anniversary", "2023-02-14")
     a.locator("form").first.locator("button[type=submit]").click()
     a.wait_for_url(re.compile(r"/dashboard"))
-    a.goto(f"{BASE}/settings")
+    a.goto(f"{BASE}/settings/home")
     code = a.locator("code.font-mono").first.inner_text().strip()
     print("invite code:", code)
 
@@ -37,9 +37,9 @@ with sync_playwright() as p:
     print("partner joined")
 
     # A: add event
-    a.goto(f"{BASE}/calendar")
+    a.goto(f"{BASE}/calendar/new?d=2026-12-30")
     a.fill("#title", "ดินเนอร์ครบรอบ"); a.fill("#time", "19:00"); a.fill("#endTime", "21:00"); a.fill("#location", "ริมน้ำ")
-    a.click("text=บันทึกนัด"); a.wait_for_load_state("networkidle")
+    a.click("button:has-text('จดลงปฏิทิน')"); a.wait_for_load_state("networkidle")
     expect(a.locator("text=ดินเนอร์ครบรอบ").first).to_be_visible()
     print("event ok")
 
@@ -47,8 +47,8 @@ with sync_playwright() as p:
     a.goto(f"{BASE}/lists"); a.click("text=ของที่ต้องซื้อ"); a.wait_for_url(re.compile(r"/lists/"))
     a.fill("input[name=text]", "นม"); a.click("button:has-text('เพิ่ม')"); a.wait_for_load_state("networkidle")
     a.fill("input[name=text]", "ไข่ไก่"); a.click("button:has-text('เพิ่ม')"); a.wait_for_load_state("networkidle")
-    expect(a.locator("text=ไข่ไก่")).to_be_visible()
-    a.locator("button[aria-label='ทำเสร็จแล้ว']").first.click(); a.wait_for_load_state("networkidle")
+    expect(a.locator("text=ไข่ไก่").first).to_be_visible()
+    a.locator("button[aria-label^='ทำเสร็จแล้ว']").first.click(); a.wait_for_load_state("networkidle")
     print("list ok")
 
     # B: check-in first → A should see it hidden until A checks in
@@ -58,7 +58,7 @@ with sync_playwright() as p:
     m.fill("#need", "อยากกินชาบู")
     m.click("button:has-text('เช็กอิน')"); m.wait_for_load_state("networkidle")
     a.goto(f"{BASE}/checkin")
-    hidden = a.locator("text=ตอบแล้ว — เช็กอินเพื่อดู").count()
+    hidden = a.locator("text=ตอบของเราก่อน แล้วม่านจะเปิด").count()
     print("partner hidden before A checks in:", hidden)
     assert hidden == 1 and a.locator("text=อยากกินชาบู").count() == 0
     a.locator("label:has(input[name=mood][value='4'])").click()
@@ -70,16 +70,16 @@ with sync_playwright() as p:
     print("checkin reveal ok")
 
     # A: plan
-    a.goto(f"{BASE}/plans")
+    a.goto(f"{BASE}/plans/new")
     a.fill("#title", "ทริปเชียงใหม่ปีใหม่"); a.fill("#targetDate", "2026-12-30"); a.fill("#milestones", "จองตั๋วเครื่องบิน\nจองที่พัก\nทำลิสต์คาเฟ่")
     a.click("button:has-text('สร้างแผน')"); a.wait_for_load_state("networkidle")
-    a.locator("button[aria-label='สลับสถานะ']").first.click(); a.wait_for_load_state("networkidle")
+    a.locator("button[name=status][value='doing']").first.click(); a.wait_for_load_state("networkidle")
     print("plan ok")
 
     # B (mobile): private note + shared note
     m.goto(f"{BASE}/notes/new")
     m.fill("input[name=title]", "ไอเดียเซอร์ไพรส์วันเกิด"); m.fill("textarea[name=body]", "ซื้อเค้กช็อกโกแลต")
-    m.select_option("#visibility", "private"); m.click("button:has-text('บันทึก')"); m.wait_for_url(re.compile(r"saved=1"))
+    m.locator("label:has(input[name=visibility][value=private])").click(); m.click("button:has-text('บันทึก')"); m.wait_for_url(re.compile(r"saved=1"))
     m.goto(f"{BASE}/notes/new")
     m.fill("input[name=title]", "เดตแรกของเรา"); m.fill("textarea[name=body]", "ร้านกาแฟเล็ก ๆ ที่อารีย์")
     m.click("button:has-text('บันทึก')"); m.wait_for_url(re.compile(r"saved=1"))

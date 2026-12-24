@@ -1,0 +1,3 @@
+/** กระดาษขาวในห้องน้อง: สีของลูกข้างในเป็นหมึกบนขาวเสมอ ไม่ตามธีมกลางคืน */
+export const ROOM_PAPER =
+  "white-paper [--popover:var(--card)] [--popover-foreground:var(--card-foreground)] [--primary:var(--card-foreground)] [--primary-foreground:var(--card)] [--muted-foreground:color-mix(in_srgb,var(--card-foreground)_78%,var(--card))] [--accent:color-mix(in_srgb,var(--card-foreground)_10%,var(--card))] [--accent-foreground:var(--card-foreground)] [--border:color-mix(in_srgb,var(--card-foreground)_16%,var(--card))] [--edge:color-mix(in_srgb,var(--card-foreground)_18%,transparent)] [--destructive:color-mix(in_srgb,red_55%,var(--card-foreground))]";

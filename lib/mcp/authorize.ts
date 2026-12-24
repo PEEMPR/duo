@@ -6,20 +6,37 @@ export const SCOPES = ["couple", "offline_access"];
 
 const esc = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+// น้องสองตัวหน้าประตู (หมาขาว แมวดำ) วาดเป็น SVG ง่าย ๆ ไม่มีไฟล์ภายนอก
+const PETS = `<svg viewBox="0 0 120 120" aria-hidden="true"><path d="M22 60 L20 14 L46 40Z M98 60 L100 14 L74 40Z" fill="#fff" stroke="#e3d8cc" stroke-width="3" stroke-linejoin="round"/><ellipse cx="60" cy="72" rx="44" ry="40" fill="#fff" stroke="#e3d8cc" stroke-width="3"/><path d="M40 66 q6 -5 12 0 M68 66 q6 -5 12 0" fill="none" stroke="#1d1b1f" stroke-width="2.6" stroke-linecap="round"/><ellipse cx="60" cy="78" rx="4" ry="3" fill="#1d1b1f"/><path d="M54 86 q6 5 12 0 q0 9 -6 9 q-6 0 -6 -9z" fill="#f08aa0"/></svg><svg viewBox="0 0 120 120" aria-hidden="true"><path d="M96 100 C116 100 116 74 104 70" fill="none" stroke="#25222c" stroke-width="7" stroke-linecap="round"/><path d="M30 40 L26 8 L52 28Z M90 40 L94 8 L68 28Z" fill="#25222c" stroke="#25222c" stroke-width="4" stroke-linejoin="round"/><ellipse cx="60" cy="66" rx="40" ry="36" fill="#25222c"/><ellipse cx="60" cy="100" rx="30" ry="14" fill="#25222c"/><circle cx="46" cy="58" r="10" fill="#f6c42f"/><circle cx="74" cy="58" r="10" fill="#f6c42f"/><circle cx="46" cy="59" r="5" fill="#0d0c10"/><circle cx="74" cy="59" r="5" fill="#0d0c10"/><path d="M57 74 L63 74 L60 78Z" fill="#f2a0b0"/></svg>`;
+
 function page(title: string, body: string, headers = new Headers(), status = 200) {
   headers.set("Content-Type", "text/html; charset=utf-8");
   return new Response(
     `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#fdf7f7;color:#3a2a2d;font-family:"IBM Plex Sans Thai",system-ui,sans-serif;padding:20px}
-.card{background:#fff;border:1px solid #f0e1e3;border-radius:16px;padding:28px;max-width:420px;width:100%;box-shadow:0 1px 3px rgba(0,0,0,.04)}
-h1{font-size:20px;margin:0 0 8px} p{color:#7a6366;line-height:1.6;margin:8px 0} .warn{background:#fff4e5;color:#8a5300;padding:10px 12px;border-radius:10px}
-ul{padding-left:20px;color:#7a6366} .row{display:flex;gap:10px;margin-top:20px}
-button,a.btn{flex:1;border:0;border-radius:10px;padding:11px;font:inherit;font-weight:600;cursor:pointer;text-align:center;text-decoration:none}
-.primary{background:#e0607e;color:#fff}.ghost{background:#f6eced;color:#5a3d42}
-</style></head><body><div class="card">${body}</div></body></html>`,
+body{margin:0;min-height:100dvh;display:flex;flex-direction:column;background:#fff;color:#2b2a4a;font-family:Mali,"Noto Sans Thai",system-ui,sans-serif;background-image:repeating-linear-gradient(to bottom,transparent 0 39px,#dcebf0 39px 41px)}
+.scene{flex:1;display:flex;flex-direction:column;align-items:center;padding:28px 20px 0}
+.door{width:100%;max-width:330px;flex:1;display:flex;flex-direction:column;background:#8a5a3b;border-radius:165px 165px 0 0;padding:14px 14px 0}
+.inner{position:relative;flex:1;display:flex;flex-direction:column;background:#4b8fb0;border-radius:140px 140px 0 0;padding:72px 18px 44px;box-shadow:inset 0 0 0 3px #35708e}
+.knob{position:absolute;right:20px;bottom:22px;width:14px;height:14px;border-radius:50%;background:#f6c42f}
+.card{position:relative;background:#fff;color:#2b2a4a;border-radius:14px;padding:20px;box-shadow:0 5px 0 #35708e}
+h1{font-size:22px;line-height:1.35;margin:0 0 6px}
+p{font-size:15px;line-height:1.5;margin:8px 0;color:#4e4e6d} p strong{color:#2b2a4a}
+ul{padding-left:20px;font-size:15px;line-height:1.5;color:#4e4e6d;margin:8px 0} li{margin:4px 0}
+.warn{background:#fff3b8;color:#2b2a4a;padding:10px 12px;border-radius:10px;font-size:14px}
+.row{display:flex;gap:10px;margin-top:16px}
+button,a.btn{flex:1;min-height:56px;border:0;border-radius:18px;padding:0 14px;font:inherit;font-size:17px;font-weight:600;cursor:pointer;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center}
+button:focus-visible,a.btn:focus-visible{outline:3px solid #2f6fd0;outline-offset:2px}
+.primary{background:#2b2a4a;color:#fff}.ghost{background:#e4f2f6;color:#2b2a4a}
+.floor{position:relative;height:80px;background:#d9c39a;border-top:12px solid #fff}
+.pets{position:absolute;left:0;right:0;bottom:100%;display:flex;justify-content:space-between;align-items:flex-end;padding:0 22px;pointer-events:none}
+.pets svg{width:112px;height:112px}
+</style></head><body>
+<div class="scene"><div class="door"><div class="inner"><span class="knob" aria-hidden="true"></span><div class="card">${body}</div></div></div></div>
+<div class="floor" aria-hidden="true"><div class="pets">${PETS}</div></div>
+</body></html>`,
     { status, headers },
   );
 }

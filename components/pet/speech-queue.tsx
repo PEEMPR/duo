@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { RoomQueueItem } from "@/lib/core/pet";
 import { cn } from "@/lib/utils";
+import { ROOM_PAPER } from "./rooms/paper";
 
 const TYPE_MS = 30;
 const AUTO_MS = 8000;
@@ -29,6 +30,7 @@ export function SpeechQueue({
   onShown,
   onClose,
   className,
+  room = false,
 }: {
   items: RoomQueueItem[];
   start?: number;
@@ -41,6 +43,8 @@ export function SpeechQueue({
   onShown: (item: RoomQueueItem) => void;
   onClose: () => void;
   className?: string;
+  /** หน้าห้องของน้อง: กระดาษขาว ตัวหนังสือและปุ่มใหญ่ขึ้น */
+  room?: boolean;
 }) {
   const [index, setIndex] = useState(() => Math.min(Math.max(0, start), Math.max(0, items.length - 1)));
   const [paused, setPaused] = useState(false);
@@ -135,6 +139,7 @@ export function SpeechQueue({
       aria-label={`ข้อความจาก${speaker}`}
       className={cn(
         "pet-bubble-in relative rounded-2xl border bg-card/95 p-3 text-card-foreground shadow-lg backdrop-blur-sm",
+        room && cn(ROOM_PAPER, "border-0 bg-card shadow-paper backdrop-blur-none"),
         className,
       )}
     >
@@ -147,7 +152,7 @@ export function SpeechQueue({
           <Link href={item.href} className="block rounded-md outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
             {body}
             <span className="sr-only">เปิดดูรายละเอียด</span>
-            <span className="ml-1 text-xs text-primary" aria-hidden>
+            <span className={cn("ml-1 text-xs text-primary", room && "text-sm font-semibold")} aria-hidden>
               ดู ›
             </span>
           </Link>
@@ -155,12 +160,12 @@ export function SpeechQueue({
           <p>{body}</p>
         )}
       </div>
-      <div className="mt-2 flex items-center justify-between gap-2 text-xs">
+      <div className={cn("mt-2 flex items-center justify-between gap-2 text-xs", room && "text-sm")}>
         <button
           type="button"
           onClick={back}
           disabled={index === 0}
-          className="rounded-full px-2 py-1 text-muted-foreground hover:bg-accent disabled:opacity-40"
+          className={cn("rounded-full px-2 py-1 text-muted-foreground hover:bg-accent disabled:opacity-40", room && "min-h-11 outline-none focus-visible:ring-2 focus-visible:ring-ring")}
           aria-label="ย้อนกลับ"
         >
           ‹ ย้อนกลับ
@@ -176,7 +181,7 @@ export function SpeechQueue({
         <button
           type="button"
           onClick={next}
-          className="rounded-full bg-primary px-3 py-1 font-medium text-primary-foreground hover:bg-primary/90"
+          className={cn("rounded-full bg-primary px-3 py-1 font-medium text-primary-foreground hover:bg-primary/90", room && "min-h-11 px-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2")}
         >
           {isLast && typingDone ? "ปิด" : "ต่อไป ›"}
         </button>
@@ -184,7 +189,7 @@ export function SpeechQueue({
       {/* หางลูกโป่ง ชี้ลงหาน้อง (ฝั่งขวา) */}
       <span
         aria-hidden
-        className="absolute -bottom-2 left-[22%] size-4 rotate-45 border-r border-b bg-card"
+        className={cn("absolute -bottom-2 left-[22%] size-4 rotate-45 border-r border-b bg-card", room && "border-0")}
       />
     </div>
   );

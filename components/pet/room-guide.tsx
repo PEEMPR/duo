@@ -3,6 +3,7 @@
 import { CircleHelp } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { ROOM_PAPER } from "./rooms/paper";
 
 /** คำแนะนำครั้งแรก + ปุ่มช่วยเหลือของห้องน้อง (ข้อความทุกข้อตรวจกับ lib/core/pet.ts และ behaviors.tsx แล้ว) */
 
@@ -13,7 +14,7 @@ let finishedThisLoad = false;
 export type GuideTarget = "picker" | "actions" | null;
 
 const STEPS: { text: string; target: GuideTarget }[] = [
-  { text: "ห้องนี้เป็นห้องเดียวกันของเราสองคน 🏠 กด 🎨 มุมขวาบนเพื่อเปลี่ยนห้อง (เปลี่ยนให้ทั้งคู่)", target: "picker" },
+  { text: "ห้องนี้เป็นห้องเดียวกันของเราสองคน 🏠 แตะวงสีด้านบนเพื่อเปลี่ยนห้อง (เปลี่ยนให้ทั้งคู่)", target: "picker" },
   { text: "แตะน้องให้กระโดด · กดค้างเพื่อลูบหัว 🫳", target: null },
   {
     text: "วันไหนอีกฝ่ายทำอะไรในแอป (เช็กอิน เพิ่มนัด ฝากงาน เขียนบันทึกที่แชร์…) น้องของเขาจะเดินมาเล่าให้ฟัง แตะน้องเขาเพื่อฟังซ้ำ · ต้องเช็กอินก่อน ถึงจะรู้ว่าเขาเช็กอินว่าอะไร 🤫",
@@ -26,7 +27,7 @@ const EXTRA_TIPS = [
   "น้องหลับช่วง 23:00–07:00 💤 (แตะตอนหลับ น้องจะตื่นแป๊บเดียว)",
   "ไม่ได้เช็กอิน 3 วันน้องจะหงอย 7 วันจะนอนขด — ไปเดินทางหรือป่วย เปิด “โหมดพัก” ในตั้งค่าได้",
   "ถ้าวันนี้น้องดูเศร้าหรือง่วง (ตามอารมณ์ที่เช็กอิน) พอได้กอดหรือขนม น้องจะดีใจขึ้นอยู่ 30 นาที",
-  "ถ้าปีที่แล้ววันนี้เรามีนัด บันทึก หรือแผนที่สำเร็จ จะมีกรอบ “ปีที่แล้ววันนี้” โผล่ที่มุมซ้ายบน",
+  "ถ้าปีที่แล้ววันนี้เรามีนัด บันทึก หรือแผนที่สำเร็จ จะมีกรอบรูป “ปีที่แล้ววันนี้” โผล่บนผนังห้อง",
 ];
 
 function readDone(): "done" | "new" | "unavailable" {
@@ -90,13 +91,13 @@ export function RoomGuideCard({ guide, blocked, reducedMotion }: { guide: RoomGu
     <div
       role="group"
       aria-label="คำแนะนำ"
-      className={cn("rounded-2xl border bg-card p-3 text-card-foreground shadow-sm", !reducedMotion && "pet-bubble-in")}
+      className={cn(ROOM_PAPER, "rounded-2xl bg-card p-3 text-card-foreground shadow-paper", !reducedMotion && "pet-bubble-in")}
     >
       <p aria-live="polite" className="text-sm leading-relaxed">
         {STEPS[guide.step].text}
       </p>
       <div className="mt-2 flex items-center justify-between gap-2">
-        <span className="text-xs tabular-nums text-muted-foreground">
+        <span className="text-sm tabular-nums text-muted-foreground">
           <span aria-hidden>
             {guide.step + 1}/{guide.total}
           </span>
@@ -124,7 +125,7 @@ export function guideTarget(guide: RoomGuideState, blocked: boolean): GuideTarge
   return guide.active && !blocked ? STEPS[guide.step].target : null;
 }
 
-/** ปุ่ม ❓ ซ้ายของปุ่มเลือกห้อง → แผงวิธีเล่น */
+/** ปุ่มช่วยเหลือที่มุมขวาของหัวหน้า → แผงวิธีเล่น */
 export function RoomHelp({ open, onOpenChange, onRestart }: { open: boolean; onOpenChange: (o: boolean) => void; onRestart: () => void }) {
   const wrap = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
@@ -153,8 +154,7 @@ export function RoomHelp({ open, onOpenChange, onRestart }: { open: boolean; onO
   return (
     <div
       ref={wrap}
-      // ปุ่มเลือกห้อง = right 2% กว้าง 44px (2.75rem) + ช่องว่าง 0.5rem
-      className="absolute top-[2%] right-[calc(2%+3.25rem)] z-20"
+      className={cn(ROOM_PAPER, "relative shrink-0")}
       onBlur={(e) => {
         if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) onOpenChange(false);
       }}
@@ -166,17 +166,16 @@ export function RoomHelp({ open, onOpenChange, onRestart }: { open: boolean; onO
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => onOpenChange(!open)}
-        className="flex size-11 items-center justify-center rounded-full border border-card-foreground/25 bg-card text-card-foreground shadow-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex size-11 items-center justify-center rounded-full bg-card text-card-foreground shadow-paper-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
       >
         <CircleHelp className="size-5" aria-hidden />
       </button>
       {open && (
-        // กว้างยึดขอบขวาของฉาก (ชดเชยปุ่มเลือกห้องด้วย -right-[3.25rem])
         <div
           id={panelId}
           role="group"
           aria-labelledby={titleId}
-          className="absolute top-12 -right-[3.25rem] flex max-h-[min(26rem,70vh)] w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto rounded-2xl border bg-popover p-3 text-popover-foreground shadow-lg"
+          className="absolute top-12 right-0 flex max-h-[min(26rem,70vh)] w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto rounded-2xl border bg-popover p-3 text-popover-foreground shadow-lg"
         >
           <h2 id={titleId} className="text-sm font-semibold">
             วิธีเล่นกับน้อง

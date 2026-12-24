@@ -1,29 +1,20 @@
 import Link from "next/link";
-import { AgendaCard } from "@/components/agenda/agenda-card";
-import { listAgendaPage } from "@/lib/core/agenda";
-import { Cake, ChevronLeft, ChevronRight, Clock, MapPin, Trash2 } from "lucide-react";
+import { Cake, ChevronLeft, ChevronRight, Clock, Heart, MapPin, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { MonthPicker } from "@/components/calendar/month-picker";
 import { SwipeMonth } from "@/components/calendar/swipe-month";
 import { BirthdayRow, birthdayLabel } from "@/components/birthday-pin";
 import { PageHeader } from "@/components/page-header";
-import { SubmitButton } from "@/components/submit-button";
-import { ReminderSelect } from "@/components/reminder-select";
-import { REMINDER_ERRORS } from "@/lib/reminders";
-import { createEventAction, deleteEventAction } from "@/app/actions";
-import { EVENT_ERRORS, eventDays, listBirthdays, listEvents } from "@/lib/core";
+import { PetSprite } from "@/components/pet/pet-sprite";
+import { RoomPage } from "@/components/room-page";
+import { deleteEventAction } from "@/app/actions";
+import { eventDays, listBirthdays, listEvents } from "@/lib/core";
+import { getCharacters } from "@/lib/core/characters";
 import { and, eq, gte, lt, sql } from "drizzle-orm";
 import { events as eventsTable } from "@/lib/db/schema";
-import { appTz, db, requireActor } from "@/lib/server";
-import { DEFAULT_TZ, addDays, formatDateTh, formatEventRange, isoToLocalYmd, localToIso, todayIn } from "@/lib/time";
+import { db, requireActor } from "@/lib/server";
+import { addDays, formatDateTh, formatEventRange, isoToLocalYmd, localToIso, todayIn } from "@/lib/time";
 import { cn } from "@/lib/utils";
-
-const KNOWN_ERRORS: ReadonlySet<string> = new Set([...Object.values(EVENT_ERRORS), ...Object.values(REMINDER_ERRORS)]);
-const FALLBACK_ERROR = "บันทึกนัดไม่สำเร็จ ลองใหม่อีกครั้ง";
 
 const WEEKDAYS = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"];
 
@@ -33,7 +24,7 @@ function monthShift(ym: string, delta: number) {
   return d.toISOString().slice(0, 7);
 }
 
-export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ m?: string; d?: string; err?: string }> }) {
+export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ m?: string; d?: string }> }) {
   const { actor } = await requireActor();
   const sp = await searchParams;
   const today = todayIn(actor.tz);
@@ -52,12 +43,14 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const startOffset = new Date(`${first}T00:00:00Z`).getUTCDay();
   const gridStart = addDays(first, -startOffset);
   const cells = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
+  // ตัดแถวท้ายที่ไม่มีวันของเดือนนี้ออก
+  const weeks = cells.slice(0, cells.findLastIndex((d) => d.startsWith(month)) >= 35 ? 42 : cells.findLastIndex((d) => d.startsWith(month)) >= 28 ? 35 : 28);
   // จุดบอกเดือนที่มีนัดในปีที่แสดง: query เดียว เลือกเฉพาะ startAt/endAt ของปีนั้น
   const dotYear = Number(month.slice(0, 4));
   const yFrom = localToIso(`${dotYear}-01-01`, "00:00", actor.tz);
   const yLow = localToIso(addDays(`${dotYear}-01-01`, -367), "00:00", actor.tz);
   const yTo = localToIso(`${dotYear + 1}-01-01`, "00:00", actor.tz);
-  const [evts, birthdays, yearRows, agenda] = await Promise.all([
+  const [evts, birthdays, yearRows, nextEvents, characters] = await Promise.all([
     listEvents(db(), actor, { from: cells[0], to: cells[41] }),
     listBirthdays(db(), actor, { from: cells[0], to: cells[41] }),
     db()
@@ -65,8 +58,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       .from(eventsTable)
       .where(and(eq(eventsTable.coupleId, actor.coupleId), lt(eventsTable.startAt, yTo), gte(eventsTable.startAt, yLow), gte(sql`coalesce(${eventsTable.endAt}, ${eventsTable.startAt})`, yFrom)))
       .all(),
-    // สรุปกิจกรรม (เหมือนการ์ดในหน้าภาพรวม) — พังก็ไม่ให้ทั้งหน้าล้ม การ์ดจะโหลดเองฝั่ง client
-    listAgendaPage(db(), actor, { from: today, order: "asc" }).catch(() => null),
+    // นัดถัดไป: มองไปข้างหน้า 90 วันจากวันที่เลือก (หรือจากวันนี้)
+    listEvents(db(), actor, { from: selected < today ? today : selected, to: addDays(selected < today ? today : selected, 90) }),
+    getCharacters(db(), actor).catch(() => null),
   ]);
   const dotSet = new Set<number>();
   for (const r of yearRows) {
@@ -86,113 +80,143 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   }
   const dayEvents = byDay.get(selected) ?? [];
 
+  // ใต้ปฏิทิน: วันที่เลือกมาก่อน แล้วตามด้วยนัดถัดไปหลังวันนั้น (นับจากวันนี้ถ้าเลือกวันที่ผ่านมาแล้ว)
+  const after = selected < today ? addDays(today, -1) : selected;
+  const upcoming = nextEvents.filter((e) => isoToLocalYmd(e.startAt, actor.tz) > after && !dayEvents.some((x) => x.id === e.id)).slice(0, 3);
+
   return (
-    <div>
-      <PageHeader back={{ href: "/dashboard", label: "กลับหน้าแรก" }} title="ปฏิทินของเรา" description="นัดหมายและวันสำคัญร่วมกัน" />
-      <div id="cal" className="grid scroll-mt-4 gap-5 lg:grid-cols-[1fr_340px]">
-        <Card className="gap-3">
-          <CardHeader className="items-center">
-            <CardTitle className="text-lg"><MonthPicker title={formatDateTh(first, { month: "long", year: "numeric" })} month={month} selected={selected} today={today} dotYear={dotYear} dotMonths={dotMonths} /></CardTitle>
-            <div className="flex gap-1">
-              <Button asChild variant="ghost" size="icon"><Link scroll={false} href={`/calendar?m=${monthShift(month, -1)}&d=${selected}`} aria-label="เดือนก่อน"><ChevronLeft /></Link></Button>
-              <Button asChild variant="outline" size="sm"><Link scroll={false} href={`/calendar?d=${today}`}>วันนี้</Link></Button>
-              <Button asChild variant="ghost" size="icon"><Link scroll={false} href={`/calendar?m=${monthShift(month, 1)}&d=${selected}`} aria-label="เดือนถัดไป"><ChevronRight /></Link></Button>
+    <RoomPage
+      wide
+      floor={
+        <>
+          <PetSprite character={characters?.partner ? characters.partner.character : (characters?.me ?? null)} mood="happy" pose="stand" size={104} className="-mb-2 shrink-0" />
+          <Button asChild size="lg" className="mb-1 min-w-0 flex-1 md:ml-auto md:max-w-xs">
+            <Link href={`/calendar/new?d=${selected}`}><Plus /> จดนัดใหม่</Link>
+          </Button>
+        </>
+      }
+    >
+      <PageHeader back={{ href: "/dashboard", label: "กลับหน้าแรก" }} title="ปฏิทินของเรา" description="แตะวันเพื่อดูนัด">
+        <Link href="/agenda" className="flex min-h-11 items-center rounded-full bg-card px-4 text-sm font-semibold text-card-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring">ดูทั้งหมด</Link>
+      </PageHeader>
+      <div id="cal" className="grid scroll-mt-4 grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_340px]">
+        <div className="-mt-3">
+          {/* เชือกกับตะปูแขวนปฏิทิน */}
+          <svg viewBox="0 0 360 30" className="mx-auto block w-full max-w-md" aria-hidden focusable="false">
+            <path d="M180 8 80 30M180 8 280 30" stroke="var(--wood)" strokeWidth="3" />
+            <circle cx="180" cy="8" r="6" fill="var(--wood)" />
+          </svg>
+          <section aria-label={formatDateTh(first, { month: "long", year: "numeric" })} className="rounded-lg bg-card text-card-foreground shadow-paper">
+            <div className="flex items-center justify-between gap-1 rounded-t-lg bg-pop-deep px-1 text-pop-foreground">
+              <MonthArrow href={`/calendar?m=${monthShift(month, -1)}&d=${selected}`} label="เดือนก่อน"><ChevronLeft className="size-6" aria-hidden /></MonthArrow>
+              <MonthPicker title={formatDateTh(first, { month: "long", year: "numeric" })} month={month} selected={selected} today={today} dotYear={dotYear} dotMonths={dotMonths} />
+              <MonthArrow href={`/calendar?m=${monthShift(month, 1)}&d=${selected}`} label="เดือนถัดไป"><ChevronRight className="size-6" aria-hidden /></MonthArrow>
             </div>
-          </CardHeader>
-          <CardContent className="px-2 sm:px-5">
-            <SwipeMonth prevHref={`/calendar?m=${monthShift(month, -1)}&d=${selected}`} nextHref={`/calendar?m=${monthShift(month, 1)}&d=${selected}`}>
-            <div className="grid grid-cols-7 text-center text-xs text-muted-foreground">
-              {WEEKDAYS.map((w) => <div key={w} className="py-1">{w}</div>)}
-            </div>
-            <div className="grid grid-cols-7 gap-1">
-              {cells.map((d) => {
-                const inMonth = d.startsWith(month);
-                const list = byDay.get(d) ?? [];
-                const bds = bdByDay.get(d) ?? [];
-                return (
-                  <Link
-                    key={d}
-                    scroll={false}
-                    href={`/calendar?m=${month}&d=${d}`}
-                    className={cn(
-                      "flex min-h-14 flex-col rounded-lg border border-transparent p-1 text-xs transition-colors hover:bg-accent sm:min-h-20",
-                      !inMonth && "text-muted-foreground/50",
-                      d === selected && "border-primary bg-accent",
-                    )}
-                  >
-                    <span className={cn("mx-auto flex size-6 items-center justify-center rounded-full", d === today && "bg-primary text-primary-foreground")}>{Number(d.slice(8))}</span>
-                    {bds.length > 0 && (
-                      <Cake className="mx-auto mt-0.5 size-3.5 text-pink-500" role="img" aria-label={bds.map(birthdayLabel).join(", ")} />
-                    )}
-                    <div className="mt-0.5 hidden flex-col gap-0.5 sm:flex">
-                      {list.slice(0, 2).map((e) => <span key={e.id} className="truncate rounded bg-primary/10 px-1 text-[0.625rem] text-primary">{e.title}</span>)}
-                      {list.length > 2 && <span className="text-[0.625rem] text-muted-foreground">+{list.length - 2}</span>}
-                    </div>
-                    {list.length > 0 && <span className="mx-auto mt-1 size-1.5 rounded-full bg-primary sm:hidden" />}
-                  </Link>
-                );
-              })}
-            </div>
-            </SwipeMonth>
-          </CardContent>
-        </Card>
-
-        <div className="flex flex-col gap-5">
-          <Card>
-            <CardHeader><CardTitle>{formatDateTh(selected, { weekday: "long", day: "numeric", month: "long" })}</CardTitle></CardHeader>
-            <CardContent>
-              {dayEvents.length === 0 && dayBirthdays.length === 0 ? (
-                <p className="text-sm text-muted-foreground">ไม่มีนัดในวันนี้</p>
-              ) : (
-                <ul className="flex flex-col gap-3">
-                  {dayBirthdays.map((b) => <BirthdayRow key={b.userId} pin={b} />)}
-                  {dayEvents.map((e) => (
-                    <li key={e.id} className="flex items-start gap-3 rounded-lg border p-3 text-sm">
-                      <div className="min-w-0 flex-1">
-                        <p className="font-medium">{e.title}</p>
-                        <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                          <Clock className="size-3 shrink-0" />
-                          {formatEventRange(e, actor.tz)}
-                        </p>
-                        {e.location && <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><MapPin className="size-3" />{e.location}</p>}
-                        {e.description && <p className="mt-2 whitespace-pre-wrap text-muted-foreground">{e.description}</p>}
-                      </div>
-                      <form action={deleteEventAction}>
-                        <input type="hidden" name="id" value={e.id} />
-                        <Button variant="ghost" size="icon" aria-label="ลบ"><Trash2 className="text-muted-foreground" /></Button>
-                      </form>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader><CardTitle>เพิ่มนัด</CardTitle></CardHeader>
-            <CardContent>
-              <form id="cal-form" action={createEventAction} className="flex scroll-mt-4 flex-col gap-3">
-                {sp.err && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{KNOWN_ERRORS.has(sp.err) ? sp.err : FALLBACK_ERROR}</p>}
-                <div className="flex flex-col gap-2"><Label htmlFor="title">ชื่อนัด</Label><Input id="title" name="title" required placeholder="เช่น ดินเนอร์ครบรอบ" /></div>
-                <div className="grid grid-cols-[1.3fr_1fr] gap-3 [&>*]:min-w-0">
-                  <div className="flex flex-col gap-2"><Label htmlFor="date">วันเริ่ม</Label><Input id="date" name="date" type="date" defaultValue={selected} required /></div>
-                  <div className="flex flex-col gap-2"><Label htmlFor="time">เวลาเริ่ม</Label><Input id="time" name="time" type="time" /></div>
-                  <div className="flex flex-col gap-2"><Label htmlFor="endDate">วันสิ้นสุด</Label><Input id="endDate" name="endDate" type="date" /></div>
-                  <div className="flex flex-col gap-2"><Label htmlFor="endTime">เวลาสิ้นสุด</Label><Input id="endTime" name="endTime" type="time" /></div>
+            <div className="px-2 pt-2 pb-3 sm:px-4">
+              <SwipeMonth prevHref={`/calendar?m=${monthShift(month, -1)}&d=${selected}`} nextHref={`/calendar?m=${monthShift(month, 1)}&d=${selected}`}>
+                <div className="grid grid-cols-7 text-center text-sm font-semibold">
+                  {WEEKDAYS.map((w) => <div key={w} className="py-1.5">{w}</div>)}
                 </div>
-                <ReminderSelect tz={appTz()} defaultDate={selected} />
-                <p className="-mt-1 text-xs text-muted-foreground">ไม่ใส่วันสิ้นสุด = จบในวันเดียว · ไม่ใส่เวลาเลย = ทั้งวัน (หลายวันก็ได้ เช่น ทริป 3 วัน)</p>
-                <div className="flex flex-col gap-2"><Label htmlFor="location">สถานที่</Label><Input id="location" name="location" /></div>
-                <div className="flex flex-col gap-2"><Label htmlFor="description">รายละเอียด</Label><Textarea id="description" name="description" /></div>
-                <SubmitButton>บันทึกนัด</SubmitButton>
-              </form>
-            </CardContent>
-          </Card>
+                <div className="grid grid-cols-7">
+                  {weeks.map((d) => {
+                    if (!d.startsWith(month)) return <span key={d} aria-hidden />;
+                    const list = byDay.get(d) ?? [];
+                    const bds = bdByDay.get(d) ?? [];
+                    const isToday = d === today;
+                    const isSelected = d === selected;
+                    return (
+                      <Link
+                        key={d}
+                        scroll={false}
+                        href={`/calendar?m=${month}&d=${d}`}
+                        aria-current={isToday ? "date" : undefined}
+                        aria-label={[formatDateTh(d, { day: "numeric", month: "long" }), isToday && "วันนี้", isSelected && "เลือกอยู่", list.length > 0 && `${list.length} นัด`, ...bds.map(birthdayLabel)].filter(Boolean).join(", ")}
+                        className={cn(
+                          "flex min-h-12 min-w-0 flex-col items-center rounded-xl pt-1 pb-1 text-base leading-tight font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring sm:min-h-20",
+                          isSelected && "bg-accent",
+                        )}
+                      >
+                        {/* วันนี้ = วงปากกาล้อมตัวเลข */}
+                        <span className={cn("flex size-7 items-center justify-center", isToday && "rounded-[46%_54%_50%_50%] border-[3px] border-pop font-bold")}>{Number(d.slice(8))}</span>
+                        <span className="flex h-3.5 items-center gap-0.5">
+                          {bds.length > 0 && <Cake className="size-3.5 text-pop-deep dark:text-pop" aria-hidden />}
+                          {list.length > 0 && <Heart className="size-3 fill-pop text-pop" aria-hidden />}
+                        </span>
+                        <span className="mt-0.5 hidden w-full flex-col gap-0.5 px-1 sm:flex" aria-hidden>
+                          {list.slice(0, 1).map((e) => <span key={e.id} className="truncate text-center text-xs font-normal">{e.title}</span>)}
+                          {list.length > 1 && <span className="text-center text-xs font-normal">อีก {list.length - 1}</span>}
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </SwipeMonth>
+              {(month !== today.slice(0, 7) || selected !== today) && (
+                <div className="flex justify-center pt-2">
+                  <Button asChild variant="outline"><Link scroll={false} href={`/calendar?d=${today}`}>กลับมาวันนี้</Link></Button>
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-6">
+          <section aria-labelledby="day-title">
+            <h2 id="day-title" className="mb-2 text-lg font-bold">{selected === today ? "วันนี้ " : ""}{formatDateTh(selected, { weekday: "long", day: "numeric", month: "long" })}</h2>
+            {dayEvents.length === 0 && dayBirthdays.length === 0 ? (
+              <p className="bg-card px-4 py-3 text-sm text-card-foreground shadow-paper-sm">ยังไม่มีนัด</p>
+            ) : (
+              <ul className="flex flex-col gap-2.5">
+                {dayBirthdays.map((b) => <BirthdayRow key={b.userId} pin={b} />)}
+                {dayEvents.map((e) => (
+                  <li key={e.id} className="flex items-start gap-2 bg-card py-3 pr-1 pl-4 text-card-foreground shadow-paper-sm">
+                    <div className="min-w-0 flex-1 text-sm leading-snug">
+                      <p className="text-base font-bold break-words">{e.title}</p>
+                      <p className="mt-1 flex items-center gap-1.5"><Clock className="size-4 shrink-0" aria-hidden />{formatEventRange(e, actor.tz)}</p>
+                      {e.location && <p className="mt-1 flex items-start gap-1.5"><MapPin className="size-4 shrink-0" aria-hidden /><span className="min-w-0 break-words">{e.location}</span></p>}
+                      {e.description && <p className="mt-2 break-words whitespace-pre-wrap">{e.description}</p>}
+                    </div>
+                    <form action={deleteEventAction}>
+                      <input type="hidden" name="id" value={e.id} />
+                      <Button variant="ghost" size="icon" aria-label={`ลบนัด ${e.title}`}><Trash2 className="text-muted-foreground" /></Button>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {upcoming.length > 0 && (
+            <section aria-labelledby="next-title">
+              <h2 id="next-title" className="mb-2 text-lg font-bold">นัดถัดไป</h2>
+              <ul className="flex flex-col gap-2.5">
+                {upcoming.map((e, i) => {
+                  const d = isoToLocalYmd(e.startAt, actor.tz);
+                  return (
+                    <li key={e.id} className={i % 2 ? "rotate-[0.5deg]" : "-rotate-[0.5deg]"}>
+                      <Link scroll={false} href={`/calendar?m=${d.slice(0, 7)}&d=${d}`} className="flex min-h-14 items-center gap-3 bg-card px-4 py-2.5 text-sm leading-snug text-card-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring">
+                        <strong className="w-20 shrink-0">{formatDateTh(d, { weekday: "short", day: "numeric", month: "short" })}</strong>
+                        <span className="min-w-0 flex-1">
+                          <span className="line-clamp-2 font-semibold break-words">{e.title}</span>
+                          <span className="line-clamp-1 break-words">{formatEventRange(e, actor.tz)}</span>
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
         </div>
       </div>
-      <section aria-label="สรุปกิจกรรม" className="mt-5">
-        <AgendaCard initial={agenda} today={today} tz={actor.tz || DEFAULT_TZ} headerLink={{ href: "/agenda", label: "ดูทั้งหมด →" }} />
-      </section>
-    </div>
+    </RoomPage>
+  );
+}
+
+function MonthArrow({ href, label, children }: { href: string; label: string; children: React.ReactNode }) {
+  return (
+    <Link scroll={false} href={href} aria-label={label} className="flex size-12 shrink-0 items-center justify-center rounded-lg outline-none hover:bg-black/15 focus-visible:ring-[3px] focus-visible:ring-ring">
+      {children}
+    </Link>
   );
 }

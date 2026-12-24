@@ -44,10 +44,10 @@ function DogBody() {
   );
 }
 
-function CatBody() {
+function CatBody({ tail = true }: { tail?: boolean }) {
   return (
     <>
-      <path d="M166 200 C214 202 222 160 198 146" stroke="#25222c" strokeWidth="15" fill="none" strokeLinecap="round" />
+      {tail && <path d="M166 200 C214 202 222 160 198 146" stroke="#25222c" strokeWidth="15" fill="none" strokeLinecap="round" />}
       <ellipse cx="120" cy="178" rx="56" ry="44" fill="#25222c" />
       <ellipse cx="96" cy="214" rx="17" ry="10" fill="#2f2b37" />
       <ellipse cx="144" cy="214" rx="17" ry="10" fill="#2f2b37" />
@@ -160,12 +160,12 @@ function Zed({ x, y, k }: { x: number; y: number; k: number }) {
   );
 }
 
-type EyeKind = "happy" | "closed" | "love" | "sleepy" | "sad" | "wide";
+type EyeKind = "dot" | "joy" | "happy" | "closed" | "love" | "sleepy" | "sad" | "wide";
 
 function Eye({ id, kind, at, side }: { id: Cid; kind: EyeKind; at: XY; side: -1 | 1 }) {
   const sp = SPEC[id];
   const [x, y] = at;
-  const dot = kind === "sad" || kind === "wide";
+  const dot = kind === "sad" || kind === "wide" || kind === "dot";
   const ball = sp.ball && (dot || kind === "happy");
   let g: ReactNode = null;
 
@@ -204,6 +204,8 @@ function Eye({ id, kind, at, side }: { id: Cid; kind: EyeKind; at: XY; side: -1 
         </>
       );
     }
+  } else if (kind === "joy") {
+    g = <path d="M-7 2 Q0 -6 7 2" stroke={sp.ink === "#a83214" ? "#7a3f1c" : sp.ink} strokeWidth="3.6" fill="none" {...round} />;
   } else if (kind === "closed") {
     g = <path d="M-7 -1 Q0 6 7 -1" stroke={sp.ink === "#a83214" ? "#7a3f1c" : sp.ink} strokeWidth="2.6" fill="none" {...round} />;
   } else if (kind === "love") {
@@ -238,7 +240,7 @@ function Eye({ id, kind, at, side }: { id: Cid; kind: EyeKind; at: XY; side: -1 
         {sp.pupil && <circle r="5.6" fill={sp.pupil} />}
         <circle cx="-2.6" cy="-3" r="3.1" fill="#fff" />
         <circle cx="3" cy="3" r="1.5" fill="#fff" opacity=".9" />
-        <path d={SPARK} fill="#ffd54a" transform={`translate(${side * 10} -11) scale(.9)`} />
+        {kind === "wide" && <path d={SPARK} fill="#ffd54a" transform={`translate(${side * 10} -11) scale(.9)`} />}
       </>
     );
   }
@@ -250,7 +252,7 @@ function Eye({ id, kind, at, side }: { id: Cid; kind: EyeKind; at: XY; side: -1 
   );
 }
 
-type MouthKind = "happy" | "smile" | "tiny" | "o" | "frown" | "open";
+type MouthKind = "flat" | "happy" | "smile" | "tiny" | "o" | "frown" | "open";
 
 function Mouth({ id, kind }: { id: Cid; kind: MouthKind }) {
   const sp = SPEC[id];
@@ -285,6 +287,7 @@ function Mouth({ id, kind }: { id: Cid; kind: MouthKind }) {
   const w = 2.4 / sp.k;
   if (kind === "smile") return <path d="M-7 0 Q0 8 7 0" stroke={sp.line} strokeWidth={w * 1.1} fill="none" {...round} transform={t} />;
   if (kind === "tiny") return <path d="M-5 1 Q0 5 5 1" stroke={sp.line} strokeWidth={w} fill="none" {...round} transform={t} />;
+  if (kind === "flat") return <path d="M-6 3 H6" stroke={sp.line} strokeWidth={w * 1.1} fill="none" {...round} transform={t} />;
   if (kind === "o") return <ellipse rx="2.8" ry="3.4" cy="3" fill="none" stroke={sp.line} strokeWidth={w} transform={t} />;
   if (kind === "frown") return <path d="M-6 5 Q0 -2 6 5" stroke={sp.line} strokeWidth={w * 1.1} fill="none" {...round} transform={t} />;
   return (
@@ -445,6 +448,39 @@ export function PetSprite({
         <Figure id={id} mood={mood} pose={pose} />
         <Extras id={id} mood={mood} pose={pose} />
       </g>
+    </svg>
+  );
+}
+
+/* ---------- หน้าน้องตามอารมณ์เช็กอิน (1 เศร้า … 5 อบอุ่นใจ) ---------- */
+
+const MOOD_FACE: Record<number, [EyeKind, MouthKind]> = {
+  1: ["sad", "frown"],
+  2: ["sleepy", "flat"],
+  3: ["dot", "flat"],
+  4: ["dot", "smile"],
+  5: ["joy", "happy"],
+};
+
+/** หน้าน้องครึ่งบน ใช้แทนอีโมจิอารมณ์ · title ว่าง = ตกแต่ง (มีข้อความกำกับอยู่แล้ว) */
+export function MoodFace({ character, mood, size = 48, title, className }: { character: string | null; mood: number; size?: number; title?: string; className?: string }) {
+  const id = asCid(character);
+  const sp = SPEC[id];
+  const [ek, mk] = MOOD_FACE[mood] ?? MOOD_FACE[3];
+  const Body = { dog: DogBody, cat: CatBody, hamster: HamsterBody, dragon: DragonBody, snake: SnakeHead }[id];
+  const [tx, ty] = sp.eyes[1];
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="30 8 180 170" width={size} height={(size * 170) / 180} className={className} role={title ? "img" : undefined} aria-hidden={title ? undefined : true} focusable="false">
+      {title ? <title>{title}</title> : null}
+      {id === "snake" && <SnakeNeck />}
+      {/* ครอปแค่หน้า ไม่ให้ปลายหางแมวโผล่ */}
+      {id === "cat" ? <CatBody tail={false} /> : <Body />}
+      <Eye id={id} kind={ek} at={sp.eyes[0]} side={-1} />
+      <Eye id={id} kind={ek} at={sp.eyes[1]} side={1} />
+      <Nose id={id} />
+      <Mouth id={id} kind={mk} />
+      {mood === 1 && <path d={`M${tx + 6} ${ty + 12} q9 14 0 18 q-9 -4 0 -18 Z`} fill="#6cb8ea" />}
+      {mood >= 4 && sp.cheeks.map(([cx, cy], i) => <ellipse key={i} cx={cx} cy={cy} rx={sp.cheek.rx} ry={sp.cheek.ry} fill={sp.cheek.fill} opacity={sp.cheek.op} />)}
     </svg>
   );
 }

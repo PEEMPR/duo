@@ -16,23 +16,24 @@ export const NAV = [
   { href: "/settings", label: "ตั้งค่า", icon: Settings },
 ];
 
-/** เมนูข้าง (จอใหญ่) · มือถือไม่มีแถบเมนู: เข้าแต่ละหน้าจากของในห้อง แล้วกลับด้วยปุ่มกลับบนหัวหน้าเพจ */
+/** ลิ้นชักเมนูในตู้ข้างซ้าย (จอใหญ่) · มือถือไม่มีแถบเมนู: เข้าแต่ละหน้าจากของในห้อง แล้วกลับด้วยปุ่มกลับบนหัวหน้าเพจ */
 export function SideNav() {
   const path = usePathname();
   return (
-    <nav className="flex flex-col gap-1">
+    <nav aria-label="เมนู" className="flex flex-col gap-2.5">
       {NAV.map(({ href, label, icon: Icon }) => (
         <Link
           key={href}
           href={href}
           aria-current={path.startsWith(href) ? "page" : undefined}
           className={cn(
-            "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
-            path.startsWith(href) && "bg-primary font-semibold text-primary-foreground hover:bg-primary hover:text-primary-foreground",
+            "flex min-h-12 items-center gap-3 rounded-lg bg-card px-4 text-sm font-semibold text-card-foreground shadow-[0_4px_0_var(--floor-line)] outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring",
+            path.startsWith(href) && "bg-primary text-primary-foreground hover:bg-primary",
           )}
         >
-          <Icon className="size-4" />
+          <Icon className="size-5 shrink-0" aria-hidden />
           {label}
+          <span aria-hidden className="ml-auto size-2.5 shrink-0 rounded-full bg-[#f6c42f]" />
         </Link>
       ))}
     </nav>

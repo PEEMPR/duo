@@ -9,6 +9,7 @@ import { PetSprite } from "@/components/pet/pet-sprite";
 const THROTTLE_MS = 60_000;
 const hiddenPath = (p: string) => p.startsWith("/room") || p.startsWith("/dashboard");
 
+/** น้องที่ก้นตู้เมนู (จอคอม) + คอยเช็กว่าน้องมีเรื่องใหม่ */
 export function PetCorner({ character, enabled, hasNew: initialNew }: { character: string | null; enabled: boolean; hasNew: boolean }) {
   const path = usePathname();
   const [hasNew, setHasNew] = useState(initialNew);
@@ -57,17 +58,20 @@ export function PetCorner({ character, enabled, hasNew: initialNew }: { characte
     return () => { alive = false; document.removeEventListener("visibilitychange", onVis); };
   }, [enabled]);
 
-  if (hidden) return null;
+  if (!enabled) return null;
+  const showNew = hasNew && !hidden;
   return (
     <Link
       href="/dashboard"
-      aria-label={hasNew ? "กลับหน้าแรก (น้องมีเรื่องใหม่)" : "กลับหน้าแรก"}
-      className="fixed right-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 flex size-16 items-center justify-center rounded-full bg-card/80 shadow-md ring-1 ring-border backdrop-blur transition-transform active:scale-95 md:right-5 md:bottom-5"
+      // data-pet-new: ปุ่มกลับหน้าแรก (มือถือ) ขึ้นจุดตาม · อยู่ในตู้เมนูที่ซ่อนบนมือถือก็ยังมีผล
+      data-pet-new={showNew ? "" : undefined}
+      aria-label={showNew ? "กลับหน้าแรก (น้องมีเรื่องใหม่)" : "กลับหน้าแรก"}
+      className="relative mt-auto self-center rounded-2xl pt-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring [@media(max-height:42rem)]:hidden"
     >
       <span className="pet-bob block" style={{ animationDuration: "2.4s" }}>
-        <PetSprite character={character} mood="happy" pose="stand" size={52} />
+        <PetSprite character={character} mood="happy" pose="stand" size={96} />
       </span>
-      {hasNew ? <span aria-hidden className="absolute top-0.5 right-0.5 size-3.5 rounded-full bg-primary ring-2 ring-background" /> : null}
+      {showNew ? <span aria-hidden className="absolute top-4 right-1 size-4 rounded-full bg-pop ring-2 ring-card" /> : null}
     </Link>
   );
 }

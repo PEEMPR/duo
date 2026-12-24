@@ -1,5 +1,5 @@
 // Service worker แบบเบา: network-first สำหรับหน้าเว็บ (ข้อมูลสดเสมอ) + มีหน้า offline สำรอง
-const CACHE = "duo-v2";
+const CACHE = "duo-v3";
 const OFFLINE_URL = "/offline.html";
 
 self.addEventListener("install", (event) => {

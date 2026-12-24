@@ -19,16 +19,16 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(f"{BASE}/signup"); pg.fill("#name", "Aom"); pg.fill("#email", f"f{stamp}@test.dev"); pg.fill("#password", PW); pg.click("button[type=submit]"); pg.wait_for_url(re.compile("/onboarding"))
     pg.fill("#name", "Font QA คู่ที่ชื่อยาวมากๆๆๆๆๆๆ"); pg.locator("form").first.locator("button[type=submit]").click(); pg.wait_for_url(re.compile("/dashboard|/calendar"))
-    pg.goto(f"{BASE}/calendar"); pg.wait_for_load_state("networkidle")
+    pg.goto(f"{BASE}/calendar/new"); pg.wait_for_load_state("networkidle")
     pg.fill("#title", "นัดหมายที่มีชื่อยาวมากมากมากมากมาก"); 
-    with pg.expect_response(lambda r: r.request.method == "POST", timeout=20000): pg.click("button:has-text('บันทึกนัด')")
+    with pg.expect_response(lambda r: r.request.method == "POST", timeout=20000): pg.click("button:has-text('จดลงปฏิทิน')")
     pg.wait_for_load_state("networkidle")
 
     # SSR without cookie: no style
     r = cx.request.get(f"{BASE}/settings"); h = r.text(); m = re.search(r"<html[^>]*>", h)
     chk("md SSR: data-font=md, no inline font-size", m and 'data-font="md"' in m.group(0) and "font-size" not in m.group(0), m and m.group(0))
     # picker
-    pg.goto(f"{BASE}/settings"); pg.wait_for_load_state("networkidle")
+    pg.goto(f"{BASE}/settings/look"); pg.wait_for_load_state("networkidle")
     grp = pg.locator("[role=radiogroup][aria-label='ขนาดตัวอักษร']")
     chk("picker 4 radios, md checked", grp.locator("[role=radio]").count() == 4 and grp.locator("[aria-checked=true]").inner_text().find("ปกติ") >= 0)
     hts = grp.locator("[role=radio]").evaluate_all("els => els.map(e => e.getBoundingClientRect().height)")

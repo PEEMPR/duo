@@ -31,13 +31,13 @@ def close_bubble(pg):
 def ppet(pg, name): return pg.locator(f"button[aria-label^='น้องของ {name}']")
 def btext(pg):
     l = bubble(pg); return l.locator("p.sr-only").inner_text().strip() if l.count() else None
-def corner(pg): return pg.locator("a[aria-label^='ไปห้องของน้อง']")
-def has_dot(pg): return corner(pg).count() > 0 and "มีเรื่องใหม่" in (corner(pg).first.get_attribute("aria-label") or "")
+def corner(pg): return pg.locator("aside a[aria-label^='กลับหน้าแรก']")  # PetCorner ใหม่ (จุดน้องมีเรื่องใหม่ = data-pet-new)
+def has_dot(pg): return corner(pg).count() > 0 and "น้องมีเรื่องใหม่" in (corner(pg).first.get_attribute("aria-label") or "")
 def overlap(r1, r2): return not (r1["x"] + r1["width"] <= r2["x"] or r2["x"] + r2["width"] <= r1["x"] or r1["y"] + r1["height"] <= r2["y"] or r2["y"] + r2["height"] <= r1["y"])
 def add_event(pg, title, date=None):
-    pg.goto(f"{BASE}/calendar"); pg.fill("#title", title)
+    pg.goto(f"{BASE}/calendar/new"); pg.fill("#title", title)
     if date: pg.fill("#date", date)
-    pg.fill("#time", "19:00"); pg.fill("#endTime", "21:00"); pg.click("text=บันทึกนัด"); pg.wait_for_load_state("networkidle"); time.sleep(0.5)
+    pg.fill("#time", "19:00"); pg.fill("#endTime", "21:00"); pg.click("text=จดลงปฏิทิน"); pg.wait_for_load_state("networkidle"); time.sleep(0.5)
 clock = datetime.now(BKK); today = clock.date().isoformat(); tomorrow = (clock.date() + timedelta(days=1)).isoformat()
 EA = f"ca{stamp}@test.dev"; EB = f"cb{stamp}@test.dev"; EN = f"cn{stamp}@test.dev"
 def view_dash(pg):
@@ -51,7 +51,7 @@ with sync_playwright() as p:
     chk("1a signup -> /onboarding", path_of(a) == "/onboarding")
     a.fill("#name", "R3 QA"); a.fill("#anniversary", "2023-02-14"); a.locator("form").first.locator("button[type=submit]").click(); a.wait_for_url(re.compile("/dashboard|/calendar"))
     chk("1b signup + create couple -> /dashboard", path_of(a) == "/dashboard", a.url)
-    a.goto(f"{BASE}/settings"); code = a.locator("code.font-mono").first.inner_text().strip()
+    a.goto(f"{BASE}/settings/home"); code = a.locator("code.font-mono").first.inner_text().strip()
     m.goto(f"{BASE}/signup"); m.fill("#name", "BB"); m.fill("#email", EB); m.fill("#password", PW); m.click("button[type=submit]"); m.wait_for_url(re.compile("/onboarding"))
     m.locator("#code").fill(code); m.locator("form").nth(1).locator("button[type=submit]").click(); m.wait_for_url(re.compile("/dashboard|/calendar"))
     chk("1c join couple -> /dashboard", path_of(m) == "/dashboard", m.url)
@@ -69,97 +69,105 @@ with sync_playwright() as p:
         cx, l = login_to(EA, bad_next); u = urllib.parse.urlparse(l.url)
         chk(f"1g login next={bad_next!r} -> /dashboard on-site", u.netloc == "localhost:4175" and u.path == "/dashboard", l.url); cx.close()
 
-    print("== 2 dashboard room", flush=True)
-    a.goto(f"{BASE}/dashboard"); a.wait_for_load_state("networkidle"); time.sleep(2.0)
-    sec = a.locator("section[aria-label='ห้องของน้อง']"); h1 = a.locator("h1").first
-    chk("2a room section above the greeting h1", sec.count() == 1 and sec.bounding_box()["y"] + 1 < h1.bounding_box()["y"], {"sec": sec.bounding_box(), "h1": h1.bounding_box(), "h1_text": h1.inner_text()})
-    a.screenshot(path=f"{SHOT}/p3b-r3-dashboard-top-room-mobile.png")
-    sc = sec.locator("div.overflow-hidden").first.bounding_box(); pbn = a.locator("button[aria-label^='เปลี่ยนห้อง']"); bb = pbn.bounding_box()
-    chk("2b picker button top-right of scene; only one", pbn.count() == 1 and bb["x"] + bb["width"] > sc["x"] + sc["width"] * 0.85 and bb["y"] < sc["y"] + sc["height"] * 0.2, {"btn": bb, "scene": sc})
-    chk("2c actions bar present (กอด/คิดถึง/ป้อนขนม)", all(a.locator(f"button:has-text('{t}')").count() >= 1 for t in ("กอด", "คิดถึง", "ป้อนขนม")))
-    pbn.click(); time.sleep(0.3); pop = a.locator("[role=group][aria-label='เลือกห้อง']"); n5 = pop.locator("button").count()
-    a.screenshot(path=f"{SHOT}/p3b-r3-dashboard-picker-open-mobile.png"); a.keyboard.press("Escape"); time.sleep(0.3)
-    chk("2d picker opens with 5 rooms, Escape closes", n5 == 5 and pop.count() == 0)
-    chk("2e partner pet absent before B acts", ppet(a, "BB").count() == 0)
-    m.goto(f"{BASE}/room"); m.wait_for_load_state("networkidle"); time.sleep(1.5)
-    t0 = time.time(); m.locator("button:has-text('กอด')").click(); w = bb_ = None; end = time.time() + 12
-    while time.time() < end:
-        if w is None and a.locator("section[aria-label='ห้องของน้อง'] .pet-walk-in").count(): w = time.time() - t0
-        if bb_ is None and bubble(a).count(): bb_ = time.time() - t0
-        if w is not None and bb_ is not None: break
-        time.sleep(0.05)
-    chk("2f B hugs -> A's dashboard room shows walk-in + bubble live (no reload)", w is not None and bb_ is not None, {"walk_s": w, "bubble_s": bb_, "text": btext(a)})
-    close_bubble(a); time.sleep(2.0)
-    add_event(mp, "เรียลไทม์D1", tomorrow); a.goto(f"{BASE}/dashboard") if False else None
-    got = wait(lambda: bubble(a).count() and "เรียลไทม์D1" in (btext(a) or ""), 12)
-    chk("2g B creates event -> speech on A's dashboard room live", bool(got), btext(a)); close_bubble(a); time.sleep(2.0)
-    # list item toggle on dashboard: no replay
-    mp.goto(f"{BASE}/lists"); mp.click("text=ของที่ต้องซื้อ"); mp.wait_for_url(re.compile("/lists/")); mp.wait_for_load_state("networkidle")
-    for t_ in ("ทดสอบทิก1", "ทดสอบทิก2"):
-        mp.fill("input[name=text]", t_); mp.click("button:has-text('เพิ่ม')"); mp.wait_for_load_state("networkidle"); time.sleep(0.3)
-    time.sleep(2.5); close_bubble(a)
-    a.goto(f"{BASE}/dashboard"); a.wait_for_load_state("networkidle"); time.sleep(3.3); close_bubble(a); time.sleep(2.0)
-    a.evaluate("() => { document.querySelector(\"section[aria-label='ห้องของน้อง']\").dataset.qaMark = '1'; const pb = document.querySelector(\"button[aria-label^='น้องของ BB']\"); if (pb) pb.dataset.qaMark = '1'; window.__qa = 1 }")
-    row = a.locator("li:has-text('ทดสอบทิก1')"); chk("2h dashboard shows toggleable open item", row.count() == 1)
-    row.locator("button[aria-label='ทำเสร็จแล้ว']").click(); a.wait_for_load_state("networkidle")
-    walks = []; end = time.time() + 3.5
-    while time.time() < end:
-        walks.append(a.evaluate("() => ({w: document.querySelectorAll('.pet-walk-in').length, b: document.querySelectorAll(\"[role=group][aria-label^='ข้อความจาก']\").length})")); time.sleep(0.2)
-    st = a.evaluate("() => ({qa: window.__qa || null, sec: document.querySelector(\"section[aria-label='ห้องของน้อง']\")?.dataset.qaMark || null, partner: document.querySelector(\"button[aria-label^='น้องของ BB']\")?.dataset.qaMark || null})")
-    chk("2i toggle done on dashboard: item gone, room not replayed (no walk-in/bubble) and room nodes kept", a.locator("li:has-text('ทดสอบทิก1')").count() == 0 and not any(x["w"] or x["b"] for x in walks) and st["sec"] == "1" and st["partner"] == "1", {"state": st, "replay": [x for x in walks if x["w"] or x["b"]][:2]})
-    a.screenshot(path=f"{SHOT}/p3b-r3-dashboard-after-toggle-mobile.png")
-    Dx = b.new_context(viewport={"width": 1280, "height": 800}, locale="th-TH", timezone_id="Asia/Bangkok"); d = Dx.new_page(); hook(d, "D")
-    d.goto(f"{BASE}/login"); d.fill("#email", EA); d.fill("#password", PW); d.click("button[type=submit]"); d.wait_for_url(re.compile("/dashboard")); d.wait_for_load_state("networkidle"); time.sleep(3.5); close_bubble(d)
-    d.screenshot(path=f"{SHOT}/p3b-r3-dashboard-top-room-desktop.png")
-    chk("2j desktop dashboard: room section above h1", d.locator("section[aria-label='ห้องของน้อง']").bounding_box()["y"] < d.locator("h1").first.bounding_box()["y"])
+    try:
+        print("== 2 dashboard room", flush=True)
+        a.goto(f"{BASE}/dashboard"); a.wait_for_load_state("networkidle"); time.sleep(2.0)
+        sec = a.locator("section[aria-label='น้องของเรา']"); h1 = a.locator("h1").first
+        # แบบใหม่: หน้าแรกคือห้อง ผนัง (หัวหน้า ปฏิทินฉีก หน้าต่าง) อยู่บน พื้นที่น้องยืนอยู่ล่าง
+        chk("2a room floor with the pets is below the wall (h1)", sec.count() == 1 and sec.bounding_box()["y"] > h1.bounding_box()["y"], {"sec": sec.bounding_box(), "h1": h1.bounding_box(), "h1_text": h1.inner_text()})
+        a.screenshot(path=f"{SHOT}/p3b-r3-dashboard-top-room-mobile.png")
+        chk("2b room picker is on /room only, home links to it", a.locator("[role=group][aria-label='เลือกห้อง']").count() == 0 and a.locator("a[href='/room']:visible").count() == 1)
+        chk("2c actions bar present (กอด/คิดถึง/ป้อนขนม)", all(a.locator(f"button:has-text('{t}')").count() >= 1 for t in ("กอด", "คิดถึง", "ป้อนขนม")))
+        chk("2e partner pet absent before B acts", ppet(a, "BB").count() == 0)
+        m.goto(f"{BASE}/room"); m.wait_for_load_state("networkidle"); time.sleep(1.5)
+        t0 = time.time(); m.locator("button:has-text('กอด')").click(); w = bb_ = None; end = time.time() + 12
+        while time.time() < end:
+            if w is None and a.locator("section[aria-label='น้องของเรา'] .pet-walk-in").count(): w = time.time() - t0
+            if bb_ is None and bubble(a).count(): bb_ = time.time() - t0
+            if w is not None and bb_ is not None: break
+            time.sleep(0.05)
+        chk("2f B hugs -> A's dashboard room shows walk-in + bubble live (no reload)", w is not None and bb_ is not None, {"walk_s": w, "bubble_s": bb_, "text": btext(a)})
+        close_bubble(a); time.sleep(2.0)
+        add_event(mp, "เรียลไทม์D1", tomorrow); a.goto(f"{BASE}/dashboard") if False else None
+        got = wait(lambda: bubble(a).count() and "เรียลไทม์D1" in (btext(a) or ""), 12)
+        chk("2g B creates event -> speech on A's dashboard room live", bool(got), btext(a)); close_bubble(a); time.sleep(2.0)
+        # list item toggle on dashboard: no replay
+        mp.goto(f"{BASE}/lists"); mp.click('a[href^="/lists/"]:has(strong:text-is("ของที่ต้องซื้อ"))'); mp.wait_for_url(re.compile("/lists/")); mp.wait_for_load_state("networkidle")
+        for t_ in ("ทดสอบทิก1", "ทดสอบทิก2"):
+            mp.fill("input[name=text]", t_); mp.click("button:has-text('เพิ่ม')"); mp.wait_for_load_state("networkidle"); time.sleep(0.3)
+        time.sleep(2.5); close_bubble(a)
+        a.goto(f"{BASE}/dashboard"); a.wait_for_load_state("networkidle"); time.sleep(3.3); close_bubble(a); time.sleep(2.0)
+        a.evaluate("() => { document.querySelector(\"section[aria-label='น้องของเรา']\").dataset.qaMark = '1'; const pb = document.querySelector(\"button[aria-label^='น้องของ BB']\"); if (pb) pb.dataset.qaMark = '1'; window.__qa = 1 }")
+        row = a.locator("li:has-text('ทดสอบทิก1')"); chk("2h dashboard shows toggleable open item", row.count() == 1)
+        row.locator("button[aria-label^='ทำเสร็จแล้ว']:visible").click(); a.wait_for_load_state("networkidle")
+        walks = []; end = time.time() + 3.5
+        while time.time() < end:
+            walks.append(a.evaluate("() => ({w: document.querySelectorAll('.pet-walk-in').length, b: document.querySelectorAll(\"[role=group][aria-label^='ข้อความจาก']\").length})")); time.sleep(0.2)
+        st = a.evaluate("() => ({qa: window.__qa || null, sec: document.querySelector(\"section[aria-label='น้องของเรา']\")?.dataset.qaMark || null, partner: document.querySelector(\"button[aria-label^='น้องของ BB']\")?.dataset.qaMark || null})")
+        chk("2i toggle done on dashboard: item gone, room not replayed (no walk-in/bubble) and room nodes kept", a.locator("li:has-text('ทดสอบทิก1')").count() == 0 and not any(x["w"] or x["b"] for x in walks) and st["sec"] == "1" and st["partner"] == "1", {"state": st, "replay": [x for x in walks if x["w"] or x["b"]][:2]})
+        a.screenshot(path=f"{SHOT}/p3b-r3-dashboard-after-toggle-mobile.png")
+        Dx = b.new_context(viewport={"width": 1280, "height": 800}, locale="th-TH", timezone_id="Asia/Bangkok"); d = Dx.new_page(); hook(d, "D")
+        d.goto(f"{BASE}/login"); d.fill("#email", EA); d.fill("#password", PW); d.click("button[type=submit]"); d.wait_for_url(re.compile("/dashboard")); d.wait_for_load_state("networkidle"); time.sleep(3.5); close_bubble(d)
+        d.screenshot(path=f"{SHOT}/p3b-r3-dashboard-top-room-desktop.png")
+        chk("2j desktop dashboard: room floor spans the page beside the menu", (lambda r, n: r["width"] >= 1280 - n["width"] - 2 and r["x"] <= n["width"] + 1)(d.locator("section[aria-label='น้องของเรา']").bounding_box(), d.locator("aside").first.bounding_box()))
 
-    print("== 3 calendar", flush=True)
-    sy = lambda: a.evaluate("window.scrollY")
-    a.goto(f"{BASE}/calendar"); a.wait_for_load_state("networkidle"); time.sleep(1.5)
-    chk("3a /calendar has NO room section / pets / picker", a.locator("section[aria-label='ห้องของน้อง']").count() == 0 and a.locator("button[aria-label^='เปลี่ยนห้อง']").count() == 0 and a.locator("button[aria-label^='น้องของ']").count() == 0)
-    a.screenshot(path=f"{SHOT}/p3b-r3-calendar-no-room-mobile.png")
-    place = "window.scrollTo(0, document.querySelector('#cal').getBoundingClientRect().top + window.scrollY + 250)"
-    place_nav = "window.scrollTo(0, document.querySelector('#cal').getBoundingClientRect().top + window.scrollY - 110)"
-    a.evaluate(place); time.sleep(0.4); y0 = sy()
-    chk("3pre scrolled", y0 > 100, y0)
-    a.locator("#cal .grid-cols-7.gap-1 a").nth(30).click(); time.sleep(1.0); y1 = sy()
-    chk("3b day tap keeps scrollY", y1 > 100 and abs(y1 - y0) < 150, {"before": y0, "after": y1})
-    for lab, sel in (("next", "a[aria-label='เดือนถัดไป']"), ("prev", "a[aria-label='เดือนก่อน']"), ("today", "#cal a:has-text('วันนี้')")):
-        a.evaluate(place_nav); time.sleep(0.3); yb = sy(); a.locator(sel).click(); time.sleep(1.0); ya = sy()
-        mx = a.evaluate("document.documentElement.scrollHeight - innerHeight")
-        chk(f"3c {lab} keeps scrollY (real click; nav buttons visible, scrollY>20 and unchanged)", yb > 20 and abs(ya - yb) <= 5, {"before": yb, "after": ya, "max_scroll_after": mx})
-    in_view = lambda s: a.evaluate("s => { const r = document.querySelector(s).getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0 ? Math.round(r.top) : null }", s)
-    a.goto(f"{BASE}/calendar?d={tomorrow}"); a.wait_for_load_state("networkidle"); a.fill("#title", "ผ่านR3"); a.fill("#time", "20:00"); a.fill("#endTime", "21:00"); a.click("text=บันทึกนัด"); a.wait_for_load_state("networkidle"); time.sleep(1.0)
-    chk("3d create OK -> #cal in view, event listed", in_view("#cal") is not None and a.locator("li:has-text('ผ่านR3')").count() == 1, {"url": a.url, "top": in_view("#cal")})
-    a.goto(f"{BASE}/calendar?d={tomorrow}"); a.wait_for_load_state("networkidle"); a.fill("#title", "เสียR3"); a.fill("#endDate", today); a.click("text=บันทึกนัด"); a.wait_for_load_state("networkidle"); time.sleep(1.0)
-    err = a.locator("#cal-form p.text-destructive")
-    chk("3e invalid -> #cal-form + error text in view", in_view("#cal-form") is not None and err.count() == 1 and err.is_visible(), {"top": in_view("#cal-form"), "err": err.inner_text() if err.count() else None})
+    except Exception as _e:
+        chk("2 dashboard room aborted: " + type(_e).__name__, False, str(_e).split(chr(10))[0][:200])
+    try:
+        print("== 3 calendar", flush=True)
+        sy = lambda: a.evaluate("window.scrollY")
+        a.set_viewport_size({"width": 390, "height": 560})  # หน้าปฏิทินใหม่สั้นลง: ใช้จอเตี้ยให้เลื่อนได้จริง
+        a.goto(f"{BASE}/calendar"); a.wait_for_load_state("networkidle"); time.sleep(1.5)
+        chk("3a /calendar has NO room section / pets / picker", a.locator("section[aria-label='น้องของเรา']").count() == 0 and a.locator("button[aria-label^='เปลี่ยนห้อง']").count() == 0 and a.locator("button[aria-label^='น้องของ']").count() == 0)
+        a.screenshot(path=f"{SHOT}/p3b-r3-calendar-no-room-mobile.png")
+        place = "window.scrollTo(0, document.querySelector('#cal').getBoundingClientRect().top + window.scrollY + 60)"
+        place_nav = "window.scrollTo(0, document.querySelector('#cal').getBoundingClientRect().top + window.scrollY - 10)"
+        a.evaluate(place); time.sleep(0.4); y0 = sy()
+        chk("3pre scrolled", y0 > 100, y0)
+        a.locator("#cal .grid.grid-cols-7:not(.text-center) a").nth(24).click(); time.sleep(1.0); y1 = sy()
+        chk("3b day tap keeps scrollY", y1 > 40 and abs(y1 - y0) <= 5, {"before": y0, "after": y1})
+        for lab, sel in (("next", "a[aria-label='เดือนถัดไป']"), ("prev", "a[aria-label='เดือนก่อน']"), ("today", "#cal a:has-text('กลับมาวันนี้')")):
+            a.evaluate(place_nav); time.sleep(0.3); yb = sy(); a.locator(sel).click(); time.sleep(1.0); ya = sy()
+            mx = a.evaluate("document.documentElement.scrollHeight - innerHeight")
+            chk(f"3c {lab} keeps scrollY (real click; nav buttons visible, scrollY>20 and unchanged)", yb > 20 and abs(ya - yb) <= 5, {"before": yb, "after": ya, "max_scroll_after": mx})
+        a.set_viewport_size({"width": 390, "height": 844})
+        in_view = lambda s: a.evaluate("s => { const r = document.querySelector(s).getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0 ? Math.round(r.top) : null }", s)
+        a.goto(f"{BASE}/calendar/new?d={tomorrow}"); a.wait_for_load_state("networkidle"); a.fill("#title", "ผ่านR3"); a.fill("#time", "20:00"); a.fill("#endTime", "21:00"); a.click("text=จดลงปฏิทิน"); a.wait_for_load_state("networkidle"); time.sleep(1.0)
+        chk("3d create OK -> #cal in view, event listed", in_view("#cal") is not None and a.locator("li:has-text('ผ่านR3')").count() == 1, {"url": a.url, "top": in_view("#cal")})
+        a.goto(f"{BASE}/calendar/new?d={tomorrow}"); a.wait_for_load_state("networkidle"); a.fill("#title", "เสียR3"); a.fill("#endDate", today); a.click("text=จดลงปฏิทิน"); a.wait_for_load_state("networkidle"); time.sleep(1.0)
+        err = a.locator("#cal-form p.text-destructive")
+        chk("3e invalid -> #cal-form + error text in view", in_view("#cal-form") is not None and err.count() == 1 and err.is_visible(), {"top": in_view("#cal-form"), "err": err.inner_text() if err.count() else None})
 
-    print("== 4 corner", flush=True)
-    for pg_, tag in ((a, "mobile"), (d, "desktop")):
-        for pth, want in (("/dashboard", 0), ("/room", 0), ("/calendar", 1), ("/lists", 1), ("/notes", 1), ("/settings", 1)):
-            pg_.goto(f"{BASE}{pth}"); pg_.wait_for_load_state("networkidle"); time.sleep(0.3)
-            chk(f"4a corner {'visible' if want else 'hidden'} on {pth} ({tag})", corner(pg_).count() == want and (not want or corner(pg_).first.is_visible()))
-    for pth in ("/calendar", "/lists", "/notes", "/settings"):
-        a.goto(f"{BASE}{pth}"); a.wait_for_load_state("networkidle"); cb = corner(a).first.bounding_box(); navs = a.locator("nav.fixed a"); k = navs.count()
-        ov = [i for i in range(k) if overlap(cb, navs.nth(i).bounding_box())]; nt = min(navs.nth(i).bounding_box()["y"] for i in range(k))
-        chk(f"4b mobile corner vs bottom nav on {pth}", not ov and cb["y"] + cb["height"] <= nt + 0.5, {"corner": cb, "nav_top": nt})
-    a.goto(f"{BASE}/calendar"); a.wait_for_load_state("networkidle"); a.screenshot(path=f"{SHOT}/p3b-r3-corner-calendar-mobile.png")
-    corner(a).first.click(); a.wait_for_url(re.compile("/room")); chk("4c tapping corner -> /room", True)
-    add_event(mp, "ข่าวใหม่R3", tomorrow)
-    a.goto(f"{BASE}/dashboard"); a.wait_for_load_state("networkidle"); time.sleep(3.3); close_bubble(a)
-    a.locator("nav.fixed a[href='/calendar']").click(); a.wait_for_url(re.compile("/calendar")); t0 = time.time(); dots = []
-    while time.time() - t0 < 6: dots.append(has_dot(a)); time.sleep(0.4)
-    chk("4d race: view activity on /dashboard, soft-nav to /calendar -> no dot for 6 s", corner(a).count() == 1 and not any(dots), {"samples": len(dots), "dots": sum(dots)})
-    time.sleep(1.0); chk("4e still no dot", not has_dot(a))
-    add_event(mp, "ข่าวใหม่R3b", tomorrow); a.goto(f"{BASE}/calendar"); a.wait_for_load_state("networkidle"); time.sleep(0.5)
-    chk("4f new B activity -> reload /calendar -> dot on", has_dot(a))
+    except Exception as _e:
+        chk("3 calendar aborted: " + type(_e).__name__, False, str(_e).split(chr(10))[0][:200])
+    try:
+        print("== 4 corner", flush=True)
+    except Exception as _e:
+        chk("4 corner aborted: " + type(_e).__name__, False, str(_e).split(chr(10))[0][:200])
+    try:
+        # แบบใหม่: น้องอยู่ก้นตู้เมนูทุกหน้าบนจอคอม · มือถือไม่มีน้องมุมจอและไม่มีแถบเมนูล่าง
+        for pg_, tag in ((a, "mobile"), (d, "desktop")):
+            for pth in ("/dashboard", "/room", "/calendar", "/lists", "/notes", "/settings"):
+                pg_.goto(f"{BASE}{pth}"); pg_.wait_for_load_state("networkidle"); time.sleep(0.3)
+                chk(f"4a menu pet {'visible' if tag == 'desktop' else 'hidden'} on {pth} ({tag})", corner(pg_).count() == 1 and corner(pg_).first.is_visible() == (tag == "desktop"))
+        chk("4b no bottom nav on mobile", a.locator("nav.fixed").count() == 0)
+        d.goto(f"{BASE}/lists"); d.wait_for_load_state("networkidle"); corner(d).first.click(); d.wait_for_url(re.compile("/dashboard")); chk("4c clicking the menu pet -> /dashboard (its room)", True)
+        add_event(mp, "ข่าวใหม่R3", tomorrow)
+        a.goto(f"{BASE}/dashboard"); a.wait_for_load_state("networkidle"); time.sleep(3.3); close_bubble(a)
+        a.locator("a[href='/calendar']:visible").first.click(); a.wait_for_url(re.compile("/calendar")); t0 = time.time(); dots = []
+        while time.time() - t0 < 6: dots.append(has_dot(a)); time.sleep(0.4)
+        chk("4d race: view activity on /dashboard, soft-nav to /calendar -> no dot for 6 s", corner(a).count() == 1 and not any(dots), {"samples": len(dots), "dots": sum(dots)})
+        time.sleep(1.0); chk("4e still no dot", not has_dot(a))
+        add_event(mp, "ข่าวใหม่R3b", tomorrow); a.goto(f"{BASE}/calendar"); a.wait_for_load_state("networkidle"); time.sleep(0.5)
+        chk("4f new B activity -> reload /calendar -> dot on", has_dot(a))
 
-    hyd = [e for e in errors if "hydrat" in e.lower() or "did not match" in e.lower()]
-    hard = sorted({e[:200] for e in errors if "console.error" in e or "pageerror" in e})
-    warns = sorted({e[:160] for e in errors if "console.warning" in e and "preload" not in e.lower()})
-    chk("6a no 5xx", not bad, bad[:5]); chk("6b no hydration warnings", not hyd, hyd[:3]); chk("6c no console.error/pageerror", not hard, hard[:6]); chk("6d no non-preload warnings", not warns, warns[:5])
-    b.close()
-print("\nSUMMARY:", sum(1 for r in res if r[1]), "pass /", len(res))
-for r in res:
-    if not r[1]: print("FAILED:", r[0], "|", str(r[2])[:500])
+        hyd = [e for e in errors if "hydrat" in e.lower() or "did not match" in e.lower()]
+        hard = sorted({e[:200] for e in errors if "console.error" in e or "pageerror" in e})
+        warns = sorted({e[:160] for e in errors if "console.warning" in e and "preload" not in e.lower()})
+        chk("6a no 5xx", not bad, bad[:5]); chk("6b no hydration warnings", not hyd, hyd[:3]); chk("6c no console.error/pageerror", not hard, hard[:6]); chk("6d no non-preload warnings", not warns, warns[:5])
+        b.close()
+    except Exception as _e:
+        chk("4 corner loops aborted: " + type(_e).__name__, False, str(_e).split(chr(10))[0][:200])
+    print("\nSUMMARY:", sum(1 for r in res if r[1]), "pass /", len(res))
+    for r in res:
+        if not r[1]: print("FAILED:", r[0], "|", str(r[2])[:500])

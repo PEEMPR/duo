@@ -1,3 +1,55 @@
 <!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ออฟไลน์</title>
-<style>body{margin:0;min-height:100dvh;display:grid;place-items:center;font-family:system-ui,sans-serif;background:#fdf7f7;color:#3a2a2d;text-align:center;padding:24px}</style></head>
-<body><div><div style="font-size:48px">💞</div><h1 style="font-size:20px">ตอนนี้ออฟไลน์อยู่</h1><p style="color:#7a6366">เชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่อีกครั้งนะ</p><button onclick="location.reload()" style="border:0;background:#e0607e;color:#fff;padding:10px 20px;border-radius:10px;font:inherit">ลองใหม่</button></div></body></html>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;display:flex;flex-direction:column;font-family:Mali,"Noto Sans Thai",system-ui,sans-serif;background:#1f1c2e;color:#f4f0ff}
+.night{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px 24px 16px}
+.win{width:150px;height:150px;border-radius:10px;background:#4b4370;padding:10px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.win span{background:#24305f;display:grid;place-items:center;border-radius:2px}
+.win svg{width:16px;height:16px;fill:#fff1c1}
+h1{margin:28px 0 0;font-size:26px;font-weight:700;line-height:1.35}
+.sub{margin:6px 0 0;font-size:16px;color:#d8d0f0}
+.bubble{align-self:flex-start;margin:28px 0 0 22px;background:#fff;color:#2b2a4a;border-radius:18px 18px 18px 4px;padding:10px 16px;font-size:15px;font-weight:500}
+.floor{position:relative;background:#5f5689;padding:0 20px 20px;border-top:12px solid #3d3658}
+.rug{position:absolute;left:12px;right:12px;bottom:84px;height:62px;border-radius:50%;background:#9a82d6}
+.pets{position:relative;display:flex;justify-content:space-between;align-items:flex-end;padding:0 18px;height:150px}
+.pets svg{width:132px;height:132px}
+button{position:relative;display:block;margin-top:14px;width:100%;min-height:56px;border:0;border-radius:18px;background:#f4f0ff;color:#2b2a4a;font:inherit;font-size:17px;font-weight:600;cursor:pointer}
+button:focus-visible{outline:3px solid #9fc2ff;outline-offset:2px}
+</style></head>
+<body>
+<div class="night">
+  <div class="win"><span><svg viewBox="0 0 24 24"><path d="M12 2l2.2 6.6H21l-5.6 4 2.1 6.6L12 15.2 6.5 19.2l2.1-6.6L3 8.6h6.8z"/></svg></span><span></span><span><svg viewBox="0 0 24 24" style="width:11px;height:11px"><path d="M12 2l2.2 6.6H21l-5.6 4 2.1 6.6L12 15.2 6.5 19.2l2.1-6.6L3 8.6h6.8z"/></svg></span><span><svg viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M12 2l2.2 6.6H21l-5.6 4 2.1 6.6L12 15.2 6.5 19.2l2.1-6.6L3 8.6h6.8z"/></svg></span></div>
+  <h1>ตอนนี้ออฟไลน์อยู่</h1>
+  <p class="sub">เชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่อีกครั้งนะ</p>
+  <p class="bubble">มืดจัง แต่เรายังอยู่ด้วยกันนะ</p>
+</div>
+<div class="floor">
+  <div class="rug"></div>
+  <div class="pets">
+    <!-- หมา: ตัวขาว หูตั้ง หลับตายิ้ม -->
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <path d="M22 60 L20 14 L46 40Z M98 60 L100 14 L74 40Z" fill="#fff" stroke="#e3d8cc" stroke-width="3" stroke-linejoin="round"/>
+      <ellipse cx="60" cy="72" rx="44" ry="40" fill="#fff" stroke="#e3d8cc" stroke-width="3"/>
+      <path d="M40 66 q6 -5 12 0 M68 66 q6 -5 12 0" fill="none" stroke="#1d1b1f" stroke-width="2.6" stroke-linecap="round"/>
+      <ellipse cx="60" cy="78" rx="4" ry="3" fill="#1d1b1f"/>
+      <path d="M54 86 q6 5 12 0 q0 9 -6 9 q-6 0 -6 -9z" fill="#f08aa0"/>
+      <ellipse cx="36" cy="80" rx="6" ry="3.5" fill="#f6b0bc" opacity=".6"/>
+      <ellipse cx="84" cy="80" rx="6" ry="3.5" fill="#f6b0bc" opacity=".6"/>
+    </svg>
+    <!-- แมว: ตัวดำ ตาเหลือง -->
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <path d="M96 100 C116 100 116 74 104 70" fill="none" stroke="#25222c" stroke-width="7" stroke-linecap="round"/>
+      <path d="M30 40 L26 8 L52 28Z M90 40 L94 8 L68 28Z" fill="#25222c" stroke="#25222c" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M33 34 L31 18 L46 28Z M87 34 L89 18 L74 28Z" fill="#f2a0b0"/>
+      <ellipse cx="60" cy="66" rx="40" ry="36" fill="#25222c"/>
+      <ellipse cx="60" cy="100" rx="30" ry="14" fill="#25222c"/>
+      <circle cx="46" cy="58" r="10" fill="#f6c42f"/><circle cx="74" cy="58" r="10" fill="#f6c42f"/>
+      <circle cx="46" cy="59" r="5" fill="#0d0c10"/><circle cx="74" cy="59" r="5" fill="#0d0c10"/>
+      <circle cx="48" cy="56" r="1.6" fill="#fff"/><circle cx="76" cy="56" r="1.6" fill="#fff"/>
+      <path d="M57 74 L63 74 L60 78Z" fill="#f2a0b0"/>
+      <ellipse cx="36" cy="76" rx="5" ry="3" fill="#f2a0b0" opacity=".4"/><ellipse cx="84" cy="76" rx="5" ry="3" fill="#f2a0b0" opacity=".4"/>
+    </svg>
+  </div>
+  <button type="button" onclick="location.reload()">ลองใหม่</button>
+</div>
+</body></html>

@@ -99,7 +99,7 @@ export async function updateThemeAction(f: FormData) {
 export async function regenerateInviteAction() {
   const { actor } = await requireActor();
   await core.regenerateInvite(db(), actor);
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
 }
 
 /* ── Events ── */
@@ -120,7 +120,8 @@ export async function createEventAction(f: FormData) {
     });
   } catch (e) {
     const msg = e instanceof Error && !("issues" in e) ? e.message : "ข้อมูลนัดไม่ถูกต้อง";
-    redirect(`/calendar?d=${encodeURIComponent(date)}&err=${encodeURIComponent(msg)}#cal-form`);
+    // URLSearchParams ไม่โยน error แม้ค่าที่ส่งมาจะผิดรูปแบบ
+    redirect(`/calendar/new?${new URLSearchParams({ d: date, err: msg })}`);
   }
   redirect(`/calendar?d=${encodeURIComponent(date)}#cal`);
 }
@@ -185,13 +186,16 @@ export async function checkinAction(f: FormData) {
 
 export async function createPlanAction(f: FormData) {
   const { actor } = await requireActor();
-  await core.createPlan(db(), actor, {
+  const status = str(f, "status") as (typeof core.PLAN_STATUS)[number];
+  const id = await core.createPlan(db(), actor, {
     title: str(f, "title"),
+    status: core.PLAN_STATUS.includes(status) ? status : undefined,
     description: opt(f, "description"),
     targetDate: opt(f, "targetDate"),
     milestones: str(f, "milestones").split("\n"),
   });
   revalidatePath("/plans");
+  redirect(`/plans?p=${id}`);
 }
 
 export async function planStatusAction(f: FormData) {
@@ -205,6 +209,7 @@ export async function deletePlanAction(f: FormData) {
   const { actor } = await requireActor();
   await core.deletePlan(db(), actor, str(f, "id"));
   revalidatePath("/plans");
+  redirect("/plans");
 }
 
 export async function addMilestoneAction(f: FormData) {
@@ -259,9 +264,9 @@ export async function changeEmailAction(f: FormData) {
     console.error("changeEmail failed", e);
     code = "fail";
   }
-  if (code) redirect(`/settings?emailErr=${code}`);
+  if (code) redirect(`/settings/profile?emailErr=${code}`);
   revalidatePath("/", "layout");
-  redirect("/settings?email=1");
+  redirect("/settings/profile?email=1");
 }
 
 export async function updateBirthdayAction(f: FormData) {
@@ -277,9 +282,9 @@ export async function updateBirthdayAction(f: FormData) {
       code = "fail";
     }
   }
-  if (code) redirect(`/settings?bdayErr=${code}`);
+  if (code) redirect(`/settings/profile?bdayErr=${code}`);
   revalidatePath("/", "layout");
-  redirect("/settings?bday=1");
+  redirect("/settings/profile?bday=1");
 }
 
 /* ── ตัวละคร ── */
@@ -296,7 +301,7 @@ export async function updatePetSettingsAction(f: FormData) {
   await db().update(users).set({ petCorner: f.get("petCorner") === "on" }).where(eq(users.id, actor.userId));
   await core.setPetRest(db(), actor.userId, f.get("petRest") === "on");
   revalidatePath("/", "layout");
-  redirect("/settings?pet=1");
+  redirect("/settings/pets?pet=1");
 }
 
 /* ── แจ้งเตือน (Web Push) ── */
@@ -311,14 +316,14 @@ export async function savePushSubscriptionAction(sub: ClientSubscription, userAg
     .insert(pushSubscriptions)
     .values({ id: newId(), userId: user.id, endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth, userAgent: userAgent.slice(0, 200) })
     .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: { userId: user.id, p256dh: sub.keys.p256dh, auth: sub.keys.auth } });
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }
 
 export async function removePushSubscriptionAction(endpoint: string) {
   const user = await requireUser();
   await db().delete(pushSubscriptions).where(and(eq(pushSubscriptions.endpoint, endpoint), eq(pushSubscriptions.userId, user.id)));
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
 }
 
 export async function sendTestPushAction() {
@@ -343,5 +348,5 @@ export async function updateNotifyPrefsAction(f: FormData) {
     .update(users)
     .set({ notifyPrefs: JSON.stringify(prefs), ...(REMINDER_TIMES.includes(time as never) ? { checkinReminderTime: time } : {}) })
     .where(eq(users.id, user.id));
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
 }

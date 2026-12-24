@@ -31,18 +31,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const hasNew = petCorner && hasNewRaw;
   const theme = isThemeId(couple.theme) ? couple.theme : DEFAULT_THEME;
   return (
-    <div className={`theme-${theme} flex min-h-dvh bg-background text-foreground`} data-theme-preset={theme}>
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-6 bg-card shadow-[5px_0_0_var(--edge)] p-4 md:flex">
-        <div className="flex items-center gap-2 px-2 pt-2 font-semibold">
-          <Heart className="size-5 fill-pop text-pop" />
+    <div className={`group/app theme-${theme} flex min-h-dvh bg-background text-foreground`} data-theme-preset={theme}>
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 on-floor flex-col overflow-y-auto border-r-[10px] border-(--wood) bg-floor px-4 pt-6 pb-2 md:flex">
+        <div className="mb-5 flex items-center gap-2 px-1 text-lg font-bold">
+          <Heart className="size-5 shrink-0 fill-pop text-pop" aria-hidden />
           <span className="truncate">{couple.name}</span>
         </div>
         <SideNav />
+        <PetCorner character={me?.character ?? null} enabled={petCorner} hasNew={hasNew} />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <main className={`mx-auto w-full max-w-5xl flex-1 px-4 pt-[max(1rem,env(safe-area-inset-top))] md:px-8 md:pt-8 has-data-room-home:max-w-none has-data-room-home:p-0 ${petCorner ? "pb-28 md:pb-24" : "pb-10"}`}>{children}</main>
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-10 md:px-8 md:pt-8 has-data-room-home:max-w-none has-data-room-home:p-0">{children}</main>
       </div>
-      <PetCorner character={me?.character ?? null} enabled={petCorner} hasNew={hasNew} />
     </div>
   );
 }

@@ -32,7 +32,7 @@ def signup(page, name, email):
 def create_couple(page, name="Duo QA"):
     page.fill("#name", name); page.fill("#anniversary", "2023-02-14")
     page.locator("form").first.locator("button[type=submit]").click(); page.wait_for_url(re.compile(r"/dashboard"))
-    page.goto(f"{BASE}/settings"); return page.locator("code.font-mono").first.inner_text().strip()
+    page.goto(f"{BASE}/settings/home"); return page.locator("code.font-mono").first.inner_text().strip()
 def join(page, code):
     page.locator("#code").fill(code); page.locator("form").nth(1).locator("button[type=submit]").click(); page.wait_for_url(re.compile(r"/dashboard"))
 
@@ -45,8 +45,8 @@ def bubble_text(pg):
     return l.locator("p.sr-only").inner_text().strip() if l.count() else None
 def partner_pet(pg, name): return pg.locator(f"button[aria-label^='น้องของ {name}']")
 def add_event(pg, title):
-    pg.goto(f"{BASE}/calendar"); pg.fill("#title", title); pg.fill("#time", "19:00"); pg.fill("#endTime", "21:00")
-    pg.click("text=บันทึกนัด"); pg.wait_for_load_state("networkidle"); time.sleep(0.5)
+    pg.goto(f"{BASE}/calendar/new"); pg.fill("#title", title); pg.fill("#time", "19:00"); pg.fill("#endTime", "21:00")
+    pg.click("text=จดลงปฏิทิน"); pg.wait_for_load_state("networkidle"); time.sleep(0.5)
 def wait(fn, t=10, step=0.25):
     end = time.time() + t
     while time.time() < end:
@@ -67,7 +67,7 @@ def checkin(pg, mood, energy, need=None, grat=None):
     pg.click("button:has-text('เช็กอิน')"); pg.wait_for_load_state("networkidle"); time.sleep(0.8)
 def add_note(pg, title, body, vis=None):
     pg.goto(f"{BASE}/notes/new"); pg.fill("input[name=title]", title); pg.fill("textarea[name=body]", body)
-    if vis: pg.select_option("#visibility", vis)
+    if vis: pg.click(f"label:has(input[name=visibility][value={vis}])")
     pg.click("button:has-text('บันทึก')"); pg.wait_for_url(re.compile(r"saved=1")); time.sleep(0.5)
 
 clock = datetime.now(BKK); print("RUN CLOCK (Bangkok):", clock.isoformat(), flush=True)
@@ -78,7 +78,7 @@ with sync_playwright() as p:
     # ---------- 1 & 2: solo ----------
     Sx, s = mk("S"); hook(s, "S"); signup(s, "Solo", ES); create_couple(s, "Solo Couple")
     s.goto(f"{BASE}/dashboard"); s.wait_for_load_state("networkidle")
-    paw = s.locator("a[aria-label='ห้องน้อง']").first
+    paw = s.locator("a[aria-label='ห้องของน้อง']").first
     chk("1a mobile header paw icon visible", paw.is_visible(), paw.get_attribute("href"))
     paw.click(); s.wait_for_url(re.compile(r"/room")); s.wait_for_load_state("networkidle"); time.sleep(1)
     chk("1b /room reached via paw", "/room" in s.url, s.url)
@@ -194,13 +194,13 @@ with sync_playwright() as p:
     chk("7a private note adds nothing to B's queue", int(counter(m).split("/")[1]) == base_total and "PRIV" not in m.content(), {"before": base_total, "after": counter(m)})
     close_bubble(m)
     add_note(a2, "เดตที่อารีย์", "ร้านกาแฟ")
-    time.sleep(1); m.reload(); m.wait_for_load_state("networkidle"); time.sleep(2.5)
-    bb = bubble_text(m)
+    wait(lambda: bubble(m).count() == 1, 15)  # B อยู่ที่ห้องแล้ว: คิวเปิดเองแบบสดเมื่อมีข้อใหม่ (ไม่ reload เพราะจะ mark seen ก่อน)
+    time.sleep(0.5); bb = bubble_text(m)
     chk("7b shared note appears in B's queue (auto-open as unseen)", bubble(m).count() == 1 and "เดตที่อารีย์" in (bb or ""), {"text": bb, "counter": counter(m)})
     close_bubble(m)
 
     # ---------- 6 queue controls ----------
-    a2.goto(f"{BASE}/lists"); a2.click("text=ของที่ต้องซื้อ"); a2.wait_for_url(re.compile(r"/lists/"))
+    a2.goto(f"{BASE}/lists"); a2.click('a[href^="/lists/"]:has(strong:text-is("ของที่ต้องซื้อ"))'); a2.wait_for_url(re.compile(r"/lists/"))
     add_event(a2, "ปิกนิกสวนสาธารณะ")
     time.sleep(1); m.reload(); m.wait_for_load_state("networkidle"); time.sleep(2.5)
     # now there is ≥4 items; 1 unseen auto-opened. replay for controls
@@ -256,19 +256,19 @@ with sync_playwright() as p:
     # ---------- 10 treats ----------
     m.goto(f"{BASE}/room"); m.wait_for_load_state("networkidle"); time.sleep(1); close_bubble(m)
     t_before = treats(m)
-    a2.goto(f"{BASE}/lists"); a2.click("text=ของที่ต้องซื้อ"); a2.wait_for_url(re.compile(r"/lists/")); a2.wait_for_load_state("networkidle")
+    a2.goto(f"{BASE}/lists"); a2.click('a[href^="/lists/"]:has(strong:text-is("ของที่ต้องซื้อ"))'); a2.wait_for_url(re.compile(r"/lists/")); a2.wait_for_load_state("networkidle")
     for i in range(7):
         a2.fill("input[name=text]", f"ของ{i}"); a2.click("button:has-text('เพิ่ม')"); a2.wait_for_load_state("networkidle"); time.sleep(0.3)
-    m.goto(f"{BASE}/lists"); m.click("text=ของที่ต้องซื้อ"); m.wait_for_url(re.compile(r"/lists/")); m.wait_for_load_state("networkidle"); lurl = m.url
+    m.goto(f"{BASE}/lists"); m.click('a[href^="/lists/"]:has(strong:text-is("ของที่ต้องซื้อ"))'); m.wait_for_url(re.compile(r"/lists/")); m.wait_for_load_state("networkidle"); lurl = m.url
     def complete_one(pg):
-        pg.locator("button[aria-label='ทำเสร็จแล้ว']").first.click(); pg.wait_for_load_state("networkidle"); time.sleep(0.6)
+        pg.locator("button[aria-label^='ทำเสร็จแล้ว']:visible").first.click(); pg.wait_for_load_state("networkidle"); time.sleep(0.6)
     complete_one(m)
     m.goto(f"{BASE}/room"); m.wait_for_load_state("networkidle"); time.sleep(1); close_bubble(m)
-    chk("10a B completes 1 item -> treat badge 1", t_before == 0 and treats(m) == 1, {"before": t_before, "after": treats(m)})
+    chk("10a B completes 1 item -> treat badge +1", t_before is not None and treats(m) == t_before + 1, {"before": t_before, "after": treats(m)})
     m.screenshot(path=f"{SHOT}/B-treat-badge-mobile.png")
     m.locator("button:has-text('ป้อนขนม')").click(); time.sleep(0.3)
-    m.locator("button:has-text('ป้อนน้องของ AA')").click(); time.sleep(1.0)
-    chk("10b feed partner -> badge 0", treats(m) == 0, treats(m))
+    m.locator("[role=group][aria-label='เลือกน้องที่จะป้อน'] button:has-text('น้องของ AA')").click(); time.sleep(1.0)
+    chk("10b feed partner -> badge -1", treats(m) == t_before, treats(m))
     got = wait(lambda: "ป้อนขนมให้น้อง 🍪" in (bubble_text(a) or ""), 10)
     a.bring_to_front()
     chk("10c A sees 'ป้อนขนมให้น้อง 🍪' live", bool(got), bubble_text(a))
@@ -297,7 +297,7 @@ with sync_playwright() as p:
 
     # ---------- 12 ws ----------
     def raw(req):
-        s_ = socket.create_connection(("localhost", 4174), timeout=8); s_.sendall(req.encode()); data = b""
+        s_ = socket.create_connection(("localhost", int(BASE.rsplit(":", 1)[1])), timeout=8); s_.sendall(req.encode()); data = b""
         try:
             while b"\r\n\r\n" not in data:
                 ch = s_.recv(4096)
@@ -305,8 +305,20 @@ with sync_playwright() as p:
                 data += ch
         except Exception: pass
         s_.close(); return data.split(b"\r\n")[0].decode(errors="replace")
-    wsr = raw("GET /api/room/ws HTTP/1.1\r\nHost: localhost:4174\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n")
-    chk("12a unauth WS rejected (not 101)", "101" not in wsr and wsr != "", wsr)
+    def ws_try(origin):
+        """(สถานะ, รหัสปิด): worker รับ upgrade แล้วปิดทันทีด้วย 4401 เมื่อไม่มี session · origin อื่นไม่ได้ upgrade เลย"""
+        s_ = socket.create_connection(("localhost", int(BASE.rsplit(":", 1)[1])), timeout=4); data = b""
+        s_.sendall(f"GET /api/room/ws HTTP/1.1\r\nHost: localhost:4174\r\nOrigin: {origin}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n".encode())
+        try:
+            while True:
+                ch = s_.recv(4096)
+                if not ch: break
+                data += ch
+        except Exception: pass
+        s_.close(); head, _, fr = data.partition(b"\r\n\r\n")
+        return " 101 " in head.split(b"\r\n")[0].decode(errors="replace"), int.from_bytes(fr[2:4], "big") if len(fr) >= 4 and fr[0] & 15 == 8 else None
+    own, evil = ws_try(BASE), ws_try("https://evil.example")
+    chk("12a unauth WS closed at once with 4401; other origin not upgraded", own == (True, 4401) and evil[0] is False, [own, evil])
     g = raw("GET /api/room/poke HTTP/1.1\r\nHost: localhost:4174\r\nConnection: close\r\n\r\n")
     po = raw("POST /api/room/poke HTTP/1.1\r\nHost: localhost:4174\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}")
     chk("12b /api/room/poke is 404", " 404" in g and " 404" in po, [g, po])

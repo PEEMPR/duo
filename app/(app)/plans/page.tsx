@@ -1,109 +1,152 @@
-import { CheckCircle2, Circle, Plus, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
-import { Progress } from "@/components/ui/progress";
-import { Textarea } from "@/components/ui/textarea";
+import Link from "next/link";
+import { Plus } from "lucide-react";
+import { addMilestoneAction, deletePlanAction, planStatusAction, toggleMilestoneAction } from "@/app/actions";
+import { ConfirmDelete } from "@/components/confirm-delete";
+import { PlanJar } from "@/components/home/plan-jar";
+import { TaskButton } from "@/components/home/task-button";
+import { WoodShelf } from "@/components/home/wood-shelf";
 import { PageHeader } from "@/components/page-header";
+import { STATUS } from "@/components/plans/status";
+import { StatusButtons } from "@/components/plans/status-buttons";
+import { RoomPage } from "@/components/room-page";
 import { SubmitButton } from "@/components/submit-button";
-import { addMilestoneAction, createPlanAction, deletePlanAction, planStatusAction, toggleMilestoneAction } from "@/app/actions";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { getPlans } from "@/lib/core";
 import { db, requireActor } from "@/lib/server";
-import { formatDateTh } from "@/lib/time";
+import { daysBetween, formatDateTh, todayIn } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
-const STATUS = { idea: "ไอเดีย", planning: "กำลังวางแผน", doing: "กำลังทำ", done: "สำเร็จแล้ว" } as const;
-// สีจุดสถานะ: ความสว่างอยู่ช่วงที่ตัดกับการ์ดได้ ≥ 3:1 ทั้งธีมสว่าง (#fff) และ midnight (#201d2c)
-const STATUS_DOT: Record<keyof typeof STATUS, string> = { idea: "#64748b", planning: "#3b82f6", doing: "#d97706", done: "#059669" };
-const STATUS_OPTIONS = (Object.keys(STATUS) as (keyof typeof STATUS)[]).map((k) => ({ value: k, label: STATUS[k], dot: STATUS_DOT[k] }));
+type Plan = Awaited<ReturnType<typeof getPlans>>[number];
 
-export default async function PlansPage() {
+const doneCount = (p: Plan) => p.milestones.filter((m) => m.done).length;
+
+export default async function PlansPage({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
   const { actor } = await requireActor();
-  const plans = await getPlans(db(), actor);
+  const [{ p: picked }, plans] = await Promise.all([searchParams, getPlans(db(), actor)]);
+  const plan = plans.find((p) => p.id === picked) ?? plans[0];
+  const others = plans.filter((p) => p.id !== plan?.id);
+  // ชั้นละ 2 โหล
+  const shelves = Array.from({ length: Math.ceil(others.length / 2) }, (_, i) => others.slice(i * 2, i * 2 + 2));
+
   return (
-    <div>
-      <PageHeader back={{ href: "/dashboard", label: "กลับหน้าแรก" }} title="แผนของเรา" description="ทริป เป้าหมาย และสิ่งที่อยากทำด้วยกัน" />
-      <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
-        <div className="flex flex-col gap-4">
-          {plans.length === 0 && <p className="text-sm text-muted-foreground">ยังไม่มีแผน เริ่มสร้างแผนแรกได้ทางด้านขวาเลย</p>}
-          {plans.map((p) => {
-            const done = p.milestones.filter((m) => m.done).length;
-            return (
-              <Card key={p.id} className={cn(p.status === "done" && "opacity-70")}>
-                <CardHeader className="flex-wrap">
-                  <div className="min-w-0">
-                    <CardTitle className="text-base">{p.title}</CardTitle>
-                    <CardDescription className="mt-1.5 flex flex-wrap items-center gap-2">
-                      <Badge variant={p.status === "doing" ? "default" : "secondary"}>{STATUS[p.status]}</Badge>
-                      {p.targetDate && <span>เป้าหมาย {formatDateTh(p.targetDate, { day: "numeric", month: "short", year: "numeric" })}</span>}
-                    </CardDescription>
-                  </div>
-                  <div className="flex shrink-0 gap-1">
-                    <form action={planStatusAction} className="flex items-center gap-1">
-                      <input type="hidden" name="id" value={p.id} />
-                      <Select name="status" defaultValue={p.status} size="compact" aria-label="สถานะแผน" options={STATUS_OPTIONS} className="w-36" />
-                      <Button size="sm" variant="outline">เปลี่ยน</Button>
-                    </form>
-                    <form action={deletePlanAction}>
-                      <input type="hidden" name="id" value={p.id} />
-                      <Button size="icon" variant="ghost" className="size-8" aria-label="ลบแผน"><Trash2 className="text-muted-foreground" /></Button>
-                    </form>
-                  </div>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-3">
-                  {p.description && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{p.description}</p>}
-                  {p.milestones.length > 0 && (
-                    <>
-                      <div className="flex items-center gap-3">
-                        <Progress value={(done / p.milestones.length) * 100} />
-                        <span className="shrink-0 text-xs text-muted-foreground">{done}/{p.milestones.length}</span>
-                      </div>
-                      <ul className="flex flex-col gap-1">
-                        {p.milestones.map((m) => (
-                          <li key={m.id} className="flex items-center gap-2 text-sm">
-                            <form action={toggleMilestoneAction} className="flex">
-                              <input type="hidden" name="id" value={m.id} />
-                              <input type="hidden" name="done" value={m.done ? "0" : "1"} />
-                              <button className="flex" aria-label="สลับสถานะ">
-                                {m.done ? <CheckCircle2 className="size-4 text-success" /> : <Circle className="size-4 text-muted-foreground hover:text-primary" />}
-                              </button>
-                            </form>
-                            <span className={cn(m.done && "text-muted-foreground line-through")}>{m.title}</span>
-                            {m.dueDate && <span className="ml-auto text-xs text-muted-foreground">{formatDateTh(m.dueDate)}</span>}
-                          </li>
-                        ))}
-                      </ul>
-                    </>
-                  )}
-                  <form action={addMilestoneAction} className="flex gap-2">
-                    <input type="hidden" name="planId" value={p.id} />
-                    <Input name="title" placeholder="เพิ่ม milestone..." className="h-9 text-sm" required />
-                    <Button size="sm" variant="secondary" aria-label="เพิ่ม"><Plus /></Button>
-                  </form>
-                </CardContent>
-              </Card>
-            );
-          })}
+    <RoomPage
+      wide={shelves.length > 0}
+      floor={
+        <Button asChild size="lg" className="w-full md:ml-auto md:max-w-xs">
+          <Link href="/plans/new"><Plus aria-hidden /> สร้างแผนใหม่</Link>
+        </Button>
+      }
+    >
+      {/* ปุ่มลบอยู่นอก PageHeader ไม่ให้ตกบรรทัดที่จอแคบ */}
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <PageHeader back={{ href: "/dashboard", label: "กลับหน้าแรก" }} title="แผนของเรา" description="ทำสำเร็จหนึ่งขั้น ได้ดาวหนึ่งดวง" />
         </div>
-        <Card className="h-fit">
-          <CardHeader><CardTitle>สร้างแผนใหม่</CardTitle></CardHeader>
-          <CardContent>
-            <form action={createPlanAction} className="flex flex-col gap-3">
-              <div className="flex flex-col gap-2"><Label htmlFor="title">ชื่อแผน</Label><Input id="title" name="title" required placeholder="เช่น ทริปเชียงใหม่ ปีใหม่" /></div>
-              <div className="flex flex-col gap-2"><Label htmlFor="targetDate">วันเป้าหมาย</Label><Input id="targetDate" name="targetDate" type="date" /></div>
-              <div className="flex flex-col gap-2"><Label htmlFor="description">รายละเอียด</Label><Textarea id="description" name="description" /></div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="milestones">Milestones (บรรทัดละ 1 ข้อ)</Label>
-                <Textarea id="milestones" name="milestones" placeholder={"จองตั๋ว\nจองที่พัก\nวางแผนเที่ยว"} />
-              </div>
-              <SubmitButton>สร้างแผน</SubmitButton>
-            </form>
-          </CardContent>
-        </Card>
+        {plan && <ConfirmDelete key={plan.id} action={deletePlanAction} id={plan.id} label="ลบแผน" title={`ลบแผน "${plan.title}" ไหม`} />}
       </div>
-    </div>
+
+      {/* จอคอม: ชั้นโหลอยู่ซ้าย แผนที่เปิดอยู่ขวา */}
+      <div className={cn(shelves.length > 0 && "grid grid-cols-1 items-start lg:grid-cols-[1fr_1.35fr] lg:gap-10 [&>*]:min-w-0")}>
+        {plan ? (
+          <div><SelectedPlan key={plan.id} plan={plan} today={todayIn(actor.tz)} /></div>
+        ) : (
+          <div>
+            <div className="flex justify-center">
+              <PlanJar done={0} total={0} className="w-32" />
+            </div>
+            <WoodShelf />
+            <p className="mt-4 text-center text-sm">ยังไม่มีแผน ลองสร้างแผนแรกด้วยกันนะ</p>
+          </div>
+        )}
+
+        {shelves.length > 0 && (
+          <section aria-label="แผนอื่น" className="mt-8 flex flex-col gap-6 lg:order-first lg:mt-6">
+            {shelves.map((row) => (
+              <div key={row[0].id}>
+                <ul className="grid grid-cols-2 items-end gap-3 px-2">
+                  {row.map((p) => <ShelfJar key={p.id} plan={p} />)}
+                </ul>
+                <WoodShelf />
+              </div>
+            ))}
+          </section>
+        )}
+      </div>
+    </RoomPage>
+  );
+}
+
+function SelectedPlan({ plan, today }: { plan: Plan; today: string }) {
+  const total = plan.milestones.length;
+  const done = doneCount(plan);
+  const left = plan.targetDate && plan.status !== "done" ? daysBetween(today, plan.targetDate) : null;
+  return (
+    <>
+      <div className="flex items-end gap-4 px-3">
+        <PlanJar done={done} total={total} ghost className="w-28 min-[360px]:w-32" />
+        <div className="min-w-0 flex-1 self-center text-sm">
+          <h2 className="line-clamp-3 text-xl leading-snug font-bold break-words">{plan.title}</h2>
+          {plan.targetDate && <p className="mt-1">เป้าหมาย {formatDateTh(plan.targetDate, { day: "numeric", month: "short", year: "numeric" })}</p>}
+          {left !== null && <p>{left > 0 ? `อีก ${left} วัน` : left === 0 ? "วันนี้" : `เลยมา ${-left} วัน`}</p>}
+          <p className="mt-2 font-bold">{total ? `ได้ดาว ${done} จาก ${total} ดวง` : "ยังไม่มีขั้นตอน"}</p>
+          <p>{STATUS[plan.status]}</p>
+        </div>
+      </div>
+      <WoodShelf />
+
+      <div className="mx-2 mt-2 flex flex-col gap-2 bg-card px-4 py-3 text-card-foreground shadow-paper">
+        {plan.description && <p className="text-sm break-words whitespace-pre-wrap">{plan.description}</p>}
+        {total > 0 && (
+          // ชื่อขั้นตอนยาวให้เห็นครบ ไม่ตัดท้าย
+          <ul aria-label="ขั้นตอน" className="[&_.line-clamp-2]:line-clamp-none">
+            {plan.milestones.map((m) => (
+              <li key={m.id}>
+                <form action={toggleMilestoneAction}>
+                  <input type="hidden" name="id" value={m.id} />
+                  <input type="hidden" name="done" value={m.done ? "0" : "1"} />
+                  <TaskButton text={m.title} done={m.done} sub={m.dueDate ? formatDateTh(m.dueDate) : undefined} />
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form action={addMilestoneAction} className="flex items-center gap-2">
+          <input type="hidden" name="planId" value={plan.id} />
+          <Input name="title" aria-label="ขั้นตอนใหม่" placeholder="เพิ่มขั้นตอน" required maxLength={200} />
+          {/* ระหว่างบันทึกเหลือแค่ตัวหมุน */}
+          <SubmitButton size="icon" variant="secondary" aria-label="เพิ่มขั้นตอน" className="[&>svg+svg]:hidden">
+            <Plus aria-hidden />
+          </SubmitButton>
+        </form>
+      </div>
+
+      <section aria-labelledby="status-title" className="mx-2 mt-6">
+        <h2 id="status-title" className="mb-2 text-lg font-bold">สถานะ</h2>
+        <form action={planStatusAction} className="bg-card p-3 text-card-foreground shadow-paper-sm">
+          <input type="hidden" name="id" value={plan.id} />
+          <StatusButtons current={plan.status} />
+        </form>
+      </section>
+    </>
+  );
+}
+
+/** โหลเล็กบนชั้น: แตะเพื่อเปิดแผนนั้นด้านบน */
+function ShelfJar({ plan }: { plan: Plan }) {
+  const total = plan.milestones.length;
+  const done = doneCount(plan);
+  const finished = plan.status === "done";
+  return (
+    <li className="min-w-0">
+      <Link href={`/plans?p=${plan.id}`} className="flex min-h-11 items-end gap-2 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring">
+        {/* สำเร็จแล้วจางเฉพาะโหล ตัวหนังสือยังชัด */}
+        <PlanJar done={done} total={total} className={cn("w-12 min-[360px]:w-14", finished && "opacity-60")} />
+        <span className="min-w-0 flex-1 pb-1.5 text-sm leading-snug">
+          <strong className={cn("line-clamp-2 break-words", finished && "font-medium")}>{plan.title}</strong>
+          <span className="block">{finished ? "สำเร็จแล้ว" : done ? `${done} จาก ${total}` : "ยังไม่เริ่ม"}</span>
+        </span>
+      </Link>
+    </li>
   );
 }

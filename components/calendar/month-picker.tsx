@@ -132,10 +132,10 @@ export function MonthPicker({ title, month, selected, today, dotYear, dotMonths 
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => (open ? close(false) : openPanel())}
-        className="-mx-2 flex min-h-11 items-center gap-1.5 rounded-md px-2 text-lg leading-none font-semibold outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xl leading-none font-bold outline-none hover:bg-black/15 focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         {title}
-        <ChevronDown className={cn("size-4 text-muted-foreground motion-safe:transition-transform", open && "rotate-180")} aria-hidden />
+        <ChevronDown className={cn("size-5 motion-safe:transition-transform", open && "rotate-180")} aria-hidden />
       </button>
 
       {open && (

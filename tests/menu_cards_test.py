@@ -19,19 +19,22 @@ with sync_playwright() as p:
     pg.fill("#name", "Menu QA"); pg.locator("form").first.locator("button[type=submit]").click(); pg.wait_for_url(re.compile("/dashboard"))
 
     # event for the agenda
-    pg.goto(f"{BASE}/calendar"); pg.wait_for_load_state("networkidle")
+    import datetime
+    future = (datetime.date.today() + datetime.timedelta(days=3)).isoformat()  # นัดถัดไปแสดงเฉพาะนัดหลังวันที่เลือก
+    pg.goto(f"{BASE}/calendar/new?d={future}"); pg.wait_for_load_state("networkidle")
     pg.fill("#title", "นัดทดสอบเมนู")
-    with pg.expect_response(lambda r: r.request.method == "POST", timeout=20000): pg.click("button:has-text('บันทึกนัด')")
+    with pg.expect_response(lambda r: r.request.method == "POST", timeout=20000): pg.click("button:has-text('จดลงปฏิทิน')")
     pg.wait_for_load_state("networkidle"); time.sleep(0.5)
     # list + open item
     pg.goto(f"{BASE}/lists"); pg.wait_for_load_state("networkidle")
     empty = pg.locator("text=ไม่มีงานค้าง").count()
     chk("lists: งานที่ค้าง card shown (empty state)", pg.locator("text=งานที่ค้าง").count() >= 1 and empty >= 1)
+    pg.goto(f"{BASE}/lists/new"); pg.wait_for_load_state("networkidle")
     pg.fill("input[name=name]", "QA-list"); pg.click("button:has-text('สร้างรายการ')"); pg.wait_for_url(re.compile("/lists/")); pg.wait_for_load_state("networkidle")
     pg.fill("input[name=text]", "งานค้างทดสอบ"); pg.click("button:has-text('เพิ่ม')"); pg.wait_for_load_state("networkidle"); time.sleep(0.6)
 
     pg.goto(f"{BASE}/lists"); pg.wait_for_load_state("networkidle")
-    card = pg.locator("[data-slot=card]", has_text="งานที่ค้าง").first
+    card = pg.locator("section[aria-labelledby='open-title']").first
     chk("lists: open item listed with list badge link", card.locator("text=งานค้างทดสอบ").count() == 1 and card.locator("a[href^='/lists/']").count() == 1)
     chk("lists: no arrow link to /lists inside card", card.locator("a[aria-label='ไปหน้ารายการ']").count() == 0)
     sw = pg.evaluate("document.documentElement.scrollWidth"); chk("lists: no horizontal overflow at 390", sw <= 390, sw)
@@ -39,28 +42,34 @@ with sync_playwright() as p:
     with pg.expect_response(lambda r: r.request.method == "POST", timeout=20000):
         card.locator("button[aria-label^='ทำเสร็จแล้ว']").first.click()
     pg.wait_for_load_state("networkidle"); time.sleep(0.6)
-    card = pg.locator("[data-slot=card]", has_text="งานที่ค้าง").first
+    card = pg.locator("section[aria-labelledby='open-title']").first
     chk("lists: ticking done removes it from the card", card.locator("text=งานค้างทดสอบ").count() == 0 and card.locator("text=ไม่มีงานค้าง").count() == 1)
 
-    # calendar summary
+    # calendar: summary card moved to /agenda; calendar now shows "นัดถัดไป" + link "ดูทั้งหมด" -> /agenda
     pg.goto(f"{BASE}/calendar"); pg.wait_for_load_state("networkidle"); time.sleep(0.6)
-    sec = pg.locator("section[aria-label='สรุปกิจกรรม']")
-    chk("calendar: สรุปกิจกรรม section present below calendar", sec.count() == 1 and sec.locator("text=กิจกรรมของเรา").count() >= 1)
-    chk("calendar: header link -> /agenda 'ดูทั้งหมด'", sec.locator("a[href='/agenda']").count() >= 1)
-    chk("calendar: event listed in summary", sec.locator("text=นัดทดสอบเมนู").count() >= 1)
+    chk("calendar: นัดถัดไป section present", pg.locator("h2#next-title", has_text="นัดถัดไป").count() == 1)
+    chk("calendar: no summary card (moved to /agenda)", pg.locator("section[aria-label='สรุปกิจกรรม']").count() == 0)
+    chk("calendar: link 'ดูทั้งหมด' -> /agenda", pg.locator("a[href='/agenda']", has_text="ดูทั้งหมด").count() >= 1)
     sw = pg.evaluate("document.documentElement.scrollWidth"); chk("calendar: no horizontal overflow at 390", sw <= 390, sw)
-    sec.scroll_into_view_if_needed(); pg.screenshot(path=f"{SHOT}/menu-calendar-agenda-mobile.png")
+    # agenda page: กิจกรรมของเรา card lists the event
+    pg.goto(f"{BASE}/agenda"); pg.wait_for_load_state("networkidle"); time.sleep(0.6)
+    chk("agenda: กิจกรรมของเรา card lists event", pg.locator("text=กิจกรรมของเรา").count() >= 1 and pg.locator("text=นัดทดสอบเมนู").count() >= 1)
+    sw = pg.evaluate("document.documentElement.scrollWidth"); chk("agenda: no horizontal overflow at 390", sw <= 390, sw)
+    pg.screenshot(path=f"{SHOT}/menu-agenda-mobile.png", full_page=True)
 
-    # dashboard unchanged
+    # dashboard: งานที่ค้าง card keeps link to /lists (no aria-label now); agenda moved off dashboard
     pg.goto(f"{BASE}/dashboard"); pg.wait_for_load_state("networkidle"); time.sleep(0.6)
-    chk("dashboard: agenda + งานที่ค้าง (with arrow link) still present",
-        pg.locator("text=กิจกรรมของเรา").count() >= 1 and pg.locator("a[aria-label='ไปหน้ารายการ']").count() == 1)
+    chk("dashboard: งานที่ค้าง card with link to /lists",
+        pg.locator("section[aria-label='งานที่ค้าง'] a[href='/lists']").count() == 1)
+    chk("dashboard: agenda moved off dashboard", pg.locator("text=กิจกรรมของเรา").count() == 0)
     sw = pg.evaluate("document.documentElement.scrollWidth"); chk("dashboard: no horizontal overflow at 390", sw <= 390, sw)
 
-    # desktop calendar layout
+    # desktop: agenda page layout
     d = b.new_context(viewport={"width": 1280, "height": 800}, locale="th-TH", timezone_id="Asia/Bangkok", storage_state=cx.storage_state()).new_page()
+    d.goto(f"{BASE}/agenda"); d.wait_for_load_state("networkidle"); time.sleep(0.6)
+    chk("desktop agenda: กิจกรรมของเรา present", d.locator("text=กิจกรรมของเรา").count() >= 1)
+    d.screenshot(path=f"{SHOT}/menu-agenda-desktop.png", full_page=True)
     d.goto(f"{BASE}/calendar"); d.wait_for_load_state("networkidle"); time.sleep(0.6)
-    chk("desktop calendar: summary present", d.locator("section[aria-label='สรุปกิจกรรม']").count() == 1)
     d.screenshot(path=f"{SHOT}/menu-calendar-desktop.png", full_page=True)
 
     chk("no page errors / console errors", not errs, errs[:3])

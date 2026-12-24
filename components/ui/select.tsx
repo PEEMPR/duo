@@ -462,7 +462,7 @@ export function Select({
     if (d.dy > 80) close(false);
   };
 
-  const triggerLead = icon ?? (selected ? <Lead opt={selected} /> : null);
+  const triggerLead = icon ?? (selected ? (selected.icon || selected.dot) && <Lead opt={selected} /> : null);
   const triggerText = selected ? (selected.triggerLabel ?? selected.label) : (placeholder ?? "");
   const isSheet = mode === "sheet";
 

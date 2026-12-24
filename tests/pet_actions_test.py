@@ -14,8 +14,10 @@ def signup(pg, name, email):
     pg.click("button[type=submit]"); pg.wait_for_url(re.compile("/onboarding"))
 def checkin(pg):
     pg.goto(f"{BASE}/checkin")
+    summ = pg.locator("summary:has-text('แก้คำตอบของเรา')")  # เช็กอินแล้ว: ฟอร์มพับอยู่ใต้ "แก้คำตอบของเรา"
+    if summ.count(): summ.click(); time.sleep(0.3)
     pg.locator("label:has(input[name=mood][value='4'])").click(); pg.locator("label:has(input[name=energy][value='3'])").click()
-    pg.locator("button:has-text('เช็กอิน'), button:has-text('อัปเดต')").last.click(); pg.wait_for_load_state("networkidle"); time.sleep(0.8)
+    pg.locator("button:has-text('บันทึกที่แก้'), button:has-text('เช็กอินแล้วเปิดม่าน')").last.click(); pg.wait_for_load_state("networkidle"); time.sleep(0.8)
 def treats(email): return dbq("select treats from users where email=?", (email,))[0]["treats"]
 EA, EB = f"pa{s}@t.dev", f"pb{s}@t.dev"
 with sync_playwright() as p:
@@ -24,7 +26,7 @@ with sync_playwright() as p:
     a, m = mk(), mk()
     for t, pg in (("A", a), ("B", m)): pg.on("pageerror", lambda e, t=t: errs.append(f"{t} {e}"))
     signup(a, "AA", EA); a.fill("#name", "Pet QA"); a.locator("form").first.locator("button[type=submit]").click(); a.wait_for_url(re.compile("/dashboard"))
-    a.goto(f"{BASE}/settings"); code = a.locator("code.font-mono").first.inner_text().strip()
+    a.goto(f"{BASE}/settings/home"); code = a.locator("code.font-mono").first.inner_text().strip()
     signup(m, "BB", EB); m.locator("#code").fill(code); m.locator("form").nth(1).locator("button[type=submit]").click(); m.wait_for_url(re.compile("/dashboard"))
 
     # 1) เช็กอินได้ขนม (ครั้งแรกของวันเท่านั้น)
@@ -56,7 +58,10 @@ with sync_playwright() as p:
     fly = me.locator(".pet-b-fly-l")
     chk("flying heart from my pet (to the right)", fly.count() == 1)
     if fly.count():
-        fx = fly.bounding_box(); chk("heart mid-flight between pets", fx and bx1["x"] + bx1["width"] * 0.5 < fx["x"] + fx["width"] / 2 < bx2["x"] + bx2["width"] * 0.9, fx)
+        bx1, bx2 = me.bounding_box(), pa.bounding_box()  # วัดใหม่: หลังกอดน้องกลับที่เดิมแล้ว (ค่าเก่าเป็นตอนกอด)
+        fx = fly.bounding_box()
+        lp, rp = sorted([bx1, bx2], key=lambda r: r["x"])  # แบบใหม่: น้องเราอยู่ขวาได้ → ไม่ยึดว่าเราอยู่ซ้าย
+        chk("heart mid-flight between pets (direction-agnostic)", fx and lp["x"] + lp["width"] * 0.5 < fx["x"] + fx["width"] / 2 < rp["x"] + rp["width"] * 0.9, {"heart": fx, "me": bx1, "partner": bx2})
     a.screenshot(path=f"{SHOT}/pet-miss.png")
     time.sleep(1.3)
     chk("partner pet lights up with hearts after arrival", pa.locator(".pet-b-heart").count() > 0)
@@ -71,8 +76,6 @@ with sync_playwright() as p:
     a.screenshot(path=f"{SHOT}/pet-food-picker.png")
     a.click("[role=group][aria-label='เลือกน้องที่จะป้อน'] button:has-text('น้องของ BB')"); time.sleep(0.4)
     print("status:", a.locator("[role=status]").last.inner_text(), "| cls:", pa.get_attribute("class"), flush=True)
-    for i in range(3):
-        print("radio", i, a.locator("[role=radio]").nth(i).get_attribute("class"), flush=True)
     ck = pa.locator(".pet-b-cookie")
     chk("partner pet eats the fish", ck.count() == 1 and ck.first.inner_text() == "🐟", ck.first.inner_text() if ck.count() else None)
     time.sleep(0.8)

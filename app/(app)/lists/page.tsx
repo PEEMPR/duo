@@ -1,54 +1,60 @@
 import Link from "next/link";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
-import { KIND_META } from "@/components/list-kinds";
+import { Plus } from "lucide-react";
+import { ListDetail } from "@/components/lists/list-detail";
+import { ListsIndex } from "@/components/lists/lists-index";
 import { PageHeader } from "@/components/page-header";
-import { SubmitButton } from "@/components/submit-button";
-import { createListAction } from "@/app/actions";
-import { getLists, openItems } from "@/lib/core";
-import { OpenItemsCard } from "@/components/open-items-card";
+import { PetSprite } from "@/components/pet/pet-sprite";
+import { RoomPage } from "@/components/room-page";
+import { Button } from "@/components/ui/button";
+import { getCouple, getLists, getListWithItems, getRoomState, openItems } from "@/lib/core";
+import { getCharacters } from "@/lib/core/characters";
 import { db, requireActor } from "@/lib/server";
-
+import { todayIn } from "@/lib/time";
 
 export default async function ListsPage() {
   const { actor } = await requireActor();
-  const [lists, open] = await Promise.all([getLists(db(), actor), openItems(db(), actor, 8)]);
+  const [lists, open, couple, characters, room] = await Promise.all([
+    getLists(db(), actor),
+    openItems(db(), actor, 8),
+    getCouple(db(), actor),
+    getCharacters(db(), actor).catch(() => null),
+    // ระบบน้องมีปัญหาก็ยังเปิดหน้านี้ได้
+    getRoomState(db(), actor).catch(() => null),
+  ]);
+  const today = todayIn(actor.tz);
+  const addTo = lists.find((l) => l.kind === "todo") ?? lists[0];
+  const first = addTo ? await getListWithItems(db(), actor, addTo.id).catch(() => null) : null;
+
   return (
-    <div>
-      <PageHeader back={{ href: "/dashboard", label: "กลับหน้าแรก" }} title="รายการของเรา" description="แบ่งงาน แชร์ไอเดีย ทำไปด้วยกัน" />
-      <OpenItemsCard items={open} showLink={false} className="mb-4" />
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {lists.map((l) => {
-          const { icon: Icon, label } = KIND_META[l.kind];
-          return (
-            <Link key={l.id} href={`/lists/${l.id}`}>
-              <Card className="h-full transition-colors hover:border-primary/50">
-                <CardHeader>
-                  <CardTitle><Icon className="size-4 text-primary" /> {l.name}</CardTitle>
-                </CardHeader>
-                <CardContent className="text-sm text-muted-foreground">
-                  {label} · เหลือ {l.open} จาก {l.total}
-                </CardContent>
-              </Card>
-            </Link>
-          );
-        })}
-        <Card className="border-dashed">
-          <CardContent>
-            <form action={createListAction} className="flex flex-col gap-3">
-              <Input name="name" placeholder="ชื่อรายการใหม่" required />
-              <Select
-                name="kind"
-                defaultValue="todo"
-                aria-label="ประเภทรายการ"
-                options={Object.entries(KIND_META).map(([k, { label, icon: Icon }]) => ({ value: k, label, icon: <Icon /> }))}
-              />
-              <SubmitButton variant="secondary">สร้างรายการ</SubmitButton>
-            </form>
-          </CardContent>
-        </Card>
+    <RoomPage
+      wide
+      floor={
+        <div className="flex w-full min-w-0 flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+          <div className="flex items-end gap-3">
+            <span className="relative flex shrink-0 justify-center px-4">
+              <span aria-hidden className="absolute inset-x-0 bottom-0 h-7 rounded-[50%] bg-pop" />
+              <PetSprite character={characters?.me ?? null} mood="happy" pose="stand" size={104} className="relative" />
+            </span>
+            {room && <p className="white-paper mb-12 min-w-0 rounded-xl bg-card px-3 py-2 text-sm break-words text-card-foreground">ตอนนี้มีขนม {room.me.treats} ชิ้น</p>}
+          </div>
+          <Button asChild size="lg" className="w-full lg:mb-1 lg:max-w-xs">
+            <Link href={addTo ? `/lists/${addTo.id}#add` : "/lists/new"}><Plus aria-hidden /> จดงานใหม่</Link>
+          </Button>
+        </div>
+      }
+    >
+      <div className="grid grid-cols-1 items-start lg:grid-cols-[1fr_1.35fr] lg:gap-10 [&>*]:min-w-0">
+        <div>
+          <PageHeader back={{ href: "/dashboard", label: "กลับหน้าแรก" }} title="รายการของเรา" description="ทำเสร็จหนึ่งอย่าง ได้ขนมหนึ่งชิ้น" />
+          <ListsIndex lists={lists} open={open} couple={couple} characters={characters} userId={actor.userId} today={today} current={first?.id} />
+        </div>
+        {/* จอคอม: เปิดรายการแรกไว้ข้าง ๆ */}
+        {first && (
+          <div className="hidden lg:block">
+            <ListDetail list={first} couple={couple} characters={characters} userId={actor.userId} today={today} level="h2" />
+          </div>
+        )}
       </div>
-    </div>
+    </RoomPage>
   );
 }

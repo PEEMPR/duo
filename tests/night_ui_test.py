@@ -26,7 +26,7 @@ with sync_playwright() as p:
     signup(a, "AA", EA)
     a.fill("#name", "Night Test"); a.fill("#anniversary", "2023-02-14")
     a.locator("form").first.locator("button[type=submit]").click(); a.wait_for_url(re.compile(r"/dashboard"))
-    a.goto(f"{BASE}/settings"); code = a.locator("code.font-mono").first.inner_text().strip()
+    a.goto(f"{BASE}/settings/home"); code = a.locator("code.font-mono").first.inner_text().strip()
     B = b.new_context(locale="th-TH"); m = B.new_page(); hook(m, "B")
     signup(m, "BB", EB); m.locator("#code").fill(code)
     m.locator("form").nth(1).locator("button[type=submit]").click(); m.wait_for_url(re.compile(r"/dashboard"))
@@ -34,30 +34,30 @@ with sync_playwright() as p:
 
     # 2 theme
     a.goto(f"{BASE}/dashboard"); mm = metas(a)
-    chk("2 rose default", mm == ["#fdf7f7"], mm)
+    chk("2 sky default", mm == ["#bfe0ea"], mm)
     def set_theme(name):
-        a.goto(f"{BASE}/settings"); a.locator(f"button[name=theme]:has-text('{name}')").click(); a.wait_for_load_state("networkidle")
+        a.goto(f"{BASE}/settings/look"); a.locator(f"button[name=theme]:has-text('{name}')").click(); a.wait_for_load_state("networkidle")
     set_theme("กลางคืน"); a.goto(f"{BASE}/dashboard"); mm = metas(a)
-    chk("2 midnight", mm == ["#16141f"], mm)
+    chk("2 midnight", mm == ["#1f1c2e"], mm)
     set_theme("ครีมโกโก้"); a.goto(f"{BASE}/dashboard"); mm = metas(a)
-    chk("2 cocoa", mm == ["#faf6ef"], mm)
+    chk("2 cocoa", mm == ["#f2e4cc"], mm)
     set_theme("ชมพูกุหลาบ")
     anon = b.new_context().new_page(); hook(anon, "anon"); anon.goto(f"{BASE}/login"); mm = metas(anon)
-    chk("2 /login default", mm == ["#e0607e"], mm)
+    chk("2 /login default", mm == ["#bfe0ea"], mm)
 
     # 3 change email
     def attempt(email, pw):
-        a.goto(f"{BASE}/settings")
+        a.goto(f"{BASE}/settings/profile")
         a.fill("#newEmail", email, ) if False else None
         a.evaluate("document.getElementById('newEmail').removeAttribute('type')") if not re.match(r"^\S+@\S+\.\S+$", email.strip()) or " " in email else None
         a.fill("#newEmail", email); a.fill("#currentPassword", pw)
         a.locator("form:has(#newEmail) button[type=submit]").click()
         a.wait_for_load_state("networkidle"); time.sleep(0.5)
-        return a.url, a.locator("form:has(#newEmail) p").all_inner_texts(), a.locator("text=อีเมลสำหรับล็อกอิน").inner_text()
+        return a.url, a.locator("form:has(#newEmail) p").all_inner_texts(), a.locator("text=ตอนนี้ล็อกอินด้วย").inner_text()
     u, t, cur = attempt("new1@test.dev", "wrongpass1")
     chk("3a wrong pw", any("รหัสผ่านไม่ถูกต้อง" in x for x in t) and EA in cur, (u, t, cur))
     # 3b: try with native validation first
-    a.goto(f"{BASE}/settings"); a.fill("#newEmail", "abc"); a.fill("#currentPassword", PW)
+    a.goto(f"{BASE}/settings/profile"); a.fill("#newEmail", "abc"); a.fill("#currentPassword", PW)
     a.locator("form:has(#newEmail) button[type=submit]").click(); time.sleep(0.7)
     native_blocked = "/settings" in a.url and "rr=" not in a.url
     a.evaluate("document.getElementById('newEmail').removeAttribute('type')")
@@ -67,9 +67,9 @@ with sync_playwright() as p:
     u, t, cur = attempt(EB, PW); chk("3c B's email", any("อีเมลนี้มีคนใช้แล้ว" in x for x in t), t)
     u, t, cur = attempt(EA, PW); chk("3d same email", any("นี่คืออีเมลที่ใช้อยู่แล้ว" in x for x in t), t)
     NEW = f"New.User{stamp}@Test.DEV"
-    a.goto(f"{BASE}/settings"); a.fill("#newEmail", f"  {NEW}  "); a.fill("#currentPassword", PW)
+    a.goto(f"{BASE}/settings/profile"); a.fill("#newEmail", f"  {NEW}  "); a.fill("#currentPassword", PW)
     a.locator("form:has(#newEmail) button[type=submit]").click(); a.wait_for_load_state("networkidle"); time.sleep(0.5)
-    ok_txt = a.locator("text=เปลี่ยนอีเมลแล้ว").count(); cur = a.locator("text=อีเมลสำหรับล็อกอิน").inner_text()
+    ok_txt = a.locator("text=เปลี่ยนอีเมลแล้ว").count(); cur = a.locator("text=ตอนนี้ล็อกอินด้วย").inner_text()
     a.goto(f"{BASE}/dashboard"); still = "/dashboard" in a.url
     chk("3e uppercase+spaces", ok_txt >= 1 and still and NEW.lower() in cur, f"success_text={ok_txt}, shown='{cur}', url={a.url}")
     a.goto(f"{BASE}/settings"); a.click("text=ออกจากระบบ"); a.wait_for_load_state("networkidle")
@@ -82,7 +82,7 @@ with sync_playwright() as p:
     # 4
     for q in ["<script>alert(1)</script>", "hello"]:
         dialogs = []; a.on("dialog", lambda d: (dialogs.append(d.message), d.dismiss()))
-        a.goto(f"{BASE}/settings?err={q}"); a.wait_for_load_state("networkidle"); time.sleep(0.5)
+        a.goto(f"{BASE}/settings/profile?emailErr={q}"); a.wait_for_load_state("networkidle"); time.sleep(0.5)
         p_ = a.locator("form:has(#newEmail) p.text-destructive")
         txt = p_.all_inner_texts(); html = p_.first.inner_html() if p_.count() else None
         scripts = a.evaluate("[...document.querySelectorAll('form script')].length")

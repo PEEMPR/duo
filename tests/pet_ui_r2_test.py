@@ -25,7 +25,7 @@ def signup(page, name, email):
 def create_couple(page, name):
     page.fill("#name", name); page.fill("#anniversary", "2023-02-14")
     page.locator("form").first.locator("button[type=submit]").click(); page.wait_for_url(re.compile(r"/dashboard"))
-    page.goto(f"{BASE}/settings"); return page.locator("code.font-mono").first.inner_text().strip()
+    page.goto(f"{BASE}/settings/home"); return page.locator("code.font-mono").first.inner_text().strip()
 def join(page, code):
     page.locator("#code").fill(code); page.locator("form").nth(1).locator("button[type=submit]").click(); page.wait_for_url(re.compile(r"/dashboard"))
 G = "[role=group][aria-label^='ข้อความจาก']"
@@ -70,11 +70,11 @@ def checkin(pg, mood, energy, need=None, grat=None):
     if grat: pg.fill("#gratitude", grat)
     pg.click("button:has-text('เช็กอิน')"); pg.wait_for_load_state("networkidle"); time.sleep(0.8)
 def add_event(pg, title):
-    pg.goto(f"{BASE}/calendar"); pg.fill("#title", title); pg.fill("#time", "19:00"); pg.fill("#endTime", "21:00")
-    pg.click("text=บันทึกนัด"); pg.wait_for_load_state("networkidle"); time.sleep(0.5)
+    pg.goto(f"{BASE}/calendar/new"); pg.fill("#title", title); pg.fill("#time", "19:00"); pg.fill("#endTime", "21:00")
+    pg.click("text=จดลงปฏิทิน"); pg.wait_for_load_state("networkidle"); time.sleep(0.5)
 def add_note(pg, title, body, vis=None):
     pg.goto(f"{BASE}/notes/new"); pg.fill("input[name=title]", title); pg.fill("textarea[name=body]", body)
-    if vis: pg.select_option("#visibility", vis)
+    if vis: pg.click(f"label:has(input[name=visibility][value={vis}])")
     pg.click("button:has-text('บันทึก')"); pg.wait_for_url(re.compile(r"saved=1")); time.sleep(0.5)
 def capture(pg, trigger):
     with pg.expect_request(lambda r: r.method == "POST" and "next-action" in {k.lower() for k in r.headers}, timeout=15000) as ri:
@@ -118,7 +118,7 @@ with sync_playwright() as p:
     chk("R1b teaser marked seen: no auto-open on reload", bubble(a).count() == 0, {"seen_rows": seen_rows})
     a.goto(f"{BASE}/dashboard"); a.wait_for_load_state("networkidle")
     checkin(a2, 5, 4, "ของA", "ขอบคุณA")
-    a.goto(f"{BASE}/room"); a.wait_for_load_state("networkidle")
+    # A อยู่ที่หน้าแรก (= ห้อง) แล้ว: คิวเปิดสดตอนเช็กอิน · ไม่ reload เพราะ markSeen เกิดตอนเปิดสดแล้ว
     got = wait(lambda: bubble(a).count() and SEC in (btext(a) or ""), 10)
     chk("R1c after A checks in + reload: B's pet auto-plays REAL text (unseen)", bool(got) and TEASER not in (btext(a) or ""), btext(a))
     a.screenshot(path=f"{SHOT}/r2-A-real-checkin-mobile.png")
@@ -139,29 +139,29 @@ with sync_playwright() as p:
     a2.goto(f"{BASE}/notes/{nid}"); a2.fill("textarea[name=body]", "เนื้อหาแก้ไขแล้ว"); a2.click("button:has-text('บันทึก')"); a2.wait_for_load_state("networkidle"); time.sleep(1)
     a2.goto(f"{BASE}/calendar"); a2.wait_for_load_state("networkidle")
     row = a2.locator("li:has-text('ปาร์ตี้E1')").first
-    row.locator("button[aria-label='ลบ']").click(); a2.wait_for_load_state("networkidle"); time.sleep(1)
+    row.locator("button[aria-label^='ลบนัด']").click(); a2.wait_for_load_state("networkidle"); time.sleep(1)
     chk("R2-pre event deleted in DB", dbq("select count(*) n from events where title='ปาร์ตี้E1' and couple_id=?", (cid,))[0]["n"] == 0)
     q = read_queue(m, "AA")
     chk("R2b edited note text shown (new body, old body gone)", any("เนื้อหาแก้ไขแล้ว" in t for t in q) and not any("เนื้อหาแรก" in t for t in q), q)
     chk("R2c deleted event no longer narrated", not any("ปาร์ตี้E1" in t for t in q), q)
     m.screenshot(path=f"{SHOT}/r2-B-queue-after-edit-mobile.png")
-    a2.goto(f"{BASE}/notes/{nid}"); a2.select_option("#visibility", "private"); a2.click("button:has-text('บันทึก')"); a2.wait_for_load_state("networkidle"); time.sleep(1)
+    a2.goto(f"{BASE}/notes/{nid}"); a2.click("label:has(input[name=visibility][value=private])"); a2.click("button:has-text('บันทึก')"); a2.wait_for_load_state("networkidle"); time.sleep(1)
     q = read_queue(m, "AA")
     chk("R2d note made private disappears from B's queue", not any("โน้ตN1" in t or "เนื้อหาแก้ไข" in t for t in q), q)
 
     # ===== R2-3 treat farming =====
-    a2.goto(f"{BASE}/lists"); a2.click("text=ของที่ต้องซื้อ"); a2.wait_for_url(re.compile(r"/lists/")); a2.wait_for_load_state("networkidle")
+    a2.goto(f"{BASE}/lists"); a2.click('a[href^="/lists/"]:has(strong:text-is("ของที่ต้องซื้อ"))'); a2.wait_for_url(re.compile(r"/lists/")); a2.wait_for_load_state("networkidle")
     for t_ in ("farm1", "farm2", "farm3"):
         a2.fill("input[name=text]", t_); a2.click("button:has-text('เพิ่ม')"); a2.wait_for_load_state("networkidle"); time.sleep(0.3)
-    m.goto(f"{BASE}/lists"); m.click("text=ของที่ต้องซื้อ"); m.wait_for_url(re.compile(r"/lists/")); m.wait_for_load_state("networkidle"); lurl = m.url
+    m.goto(f"{BASE}/lists"); m.click('a[href^="/lists/"]:has(strong:text-is("ของที่ต้องซื้อ"))'); m.wait_for_url(re.compile(r"/lists/")); m.wait_for_load_state("networkidle"); lurl = m.url
     t0_ = dbq("select treats, treats_today from users where id=?", (uidB,))[0]
     first_cap = None
     for i in range(5):
-        li = m.locator("li:has-text('farm1')").first
-        if i == 0: first_cap = capture(m, lambda: li.locator("button[aria-label='ทำเสร็จแล้ว']").click())
-        else: li.locator("button[aria-label='ทำเสร็จแล้ว']").click()
+        done_btn = m.locator("button[aria-label='ทำเสร็จแล้ว: farm1']:visible")
+        if i == 0: first_cap = capture(m, lambda: done_btn.click())
+        else: done_btn.click()
         m.wait_for_load_state("networkidle"); time.sleep(0.5)
-        m.locator("li:has-text('farm1')").first.locator("button[aria-label='ยกเลิกเสร็จ']").click(); m.wait_for_load_state("networkidle"); time.sleep(0.5)
+        m.locator("button[aria-label='ยกเลิกเสร็จ: farm1']:visible").click(); m.wait_for_load_state("networkidle"); time.sleep(0.5)
     u1 = dbq("select treats, treats_today from users where id=?", (uidB,))[0]
     chk("R3a toggle done/undone x5 -> treats +1 exactly", u1["treats"] - t0_["treats"] == 1 and u1["treats_today"] - t0_["treats_today"] == 1, {"before": t0_, "after": u1})
     ids = dbq("select id,text from list_items where text in ('farm2','farm3') and couple_id=?", (cid,)); idm = {r["text"]: r["id"] for r in ids}
@@ -185,12 +185,12 @@ with sync_playwright() as p:
             time.sleep(0.05)
         return seen
     tb = treats(m)
-    m.locator("button:has-text('ป้อนขนม')").click(); time.sleep(0.3); m.locator("button:has-text('ป้อนน้องของ AA')").click()
+    m.locator("button:has-text('ป้อนขนม')").click(); time.sleep(0.3); m.locator("[role=group][aria-label='เลือกน้องที่จะป้อน'] button:has-text('น้องของ AA')").click()
     r1 = chomp_probe(a)
     a.screenshot(path=f"{SHOT}/r2-A-pet-fed-by-B-mobile.png")
     chk("R6a B feeds A's pet -> on A's screen MY pet chomps (not partner)", r1["me"] and not r1["partner"], r1)
     time.sleep(2.5); close_bubble(a)
-    m.locator("button:has-text('ป้อนขนม')").click(); time.sleep(0.3); m.locator("button:has-text('ป้อนน้องของฉัน')").click()
+    m.locator("button:has-text('ป้อนขนม')").click(); time.sleep(0.3); m.locator("[role=group][aria-label='เลือกน้องที่จะป้อน'] button:has-text('น้องของฉัน')").click()
     r2 = chomp_probe(a)
     chk("R6b B feeds own pet -> on A's screen B's pet (partner) chomps, not mine", r2["partner"] and not r2["me"], r2)
     time.sleep(2.5); close_bubble(a)
@@ -205,7 +205,7 @@ with sync_playwright() as p:
     chk("R4 2 concurrent hugAction -> exactly one succeeds, other retryAfter", after - before == 1 and nret == 1, {"new_rows": after - before, "retryAfter_responses": nret, "snips": [o[:120] for o in outs]})
 
     # ===== R2-5 markSeen forgery =====
-    m.goto(f"{BASE}/dashboard"); m.wait_for_load_state("networkidle"); time.sleep(1)
+    m.goto(f"{BASE}/notes"); m.wait_for_load_state("networkidle"); time.sleep(1)  # ออกจากหน้าแรก (= ห้อง) ไม่ให้คิวเปิดสดก่อนถึง markSeen ที่จับ
     # fresh unseen item to trigger a real markSeen call
     add_event(a2, "ชวนดูหนังR5"); time.sleep(0.5)
     ms_cap = {}
@@ -259,7 +259,7 @@ with sync_playwright() as p:
     # ===== R2-8 layout =====
     mem_id = "r2mem" + stamp; ly = clock.date().replace(year=clock.year - 1)
     dbq("insert into events (id, couple_id, title, start_at, all_day, remind_before, created_by) values (?,?,?,?,0,'d1',?)", (mem_id, cid, "ทะเลหัวหินR2", f"{ly.isoformat()}T05:00:00.000Z", uidA))
-    a.goto(f"{BASE}/dashboard"); m.goto(f"{BASE}/dashboard")
+    a.goto(f"{BASE}/lists"); m.goto(f"{BASE}/lists")
     def overlap(r1, r2): return not (r1["x"] + r1["width"] <= r2["x"] or r2["x"] + r2["width"] <= r1["x"] or r1["y"] + r1["height"] <= r2["y"] or r2["y"] + r2["height"] <= r1["y"])
     for (w, h, who, tag, name) in ((390, 844, "B", "mobile", "AA"), (1280, 800, "A", "desktop", "BB")):
         uid_ = uidB if who == "B" else uidA
@@ -268,8 +268,7 @@ with sync_playwright() as p:
         other_ctx = a2 if who == "B" else m2
         add_event(other_ctx, f"ชวนเลย{tag}"); time.sleep(0.5)
         vx = b.new_context(viewport={"width": w, "height": h}, locale="th-TH", timezone_id="Asia/Bangkok", is_mobile=(tag == "mobile"), has_touch=(tag == "mobile")); v = vx.new_page(); hook(v, "V" + tag)
-        v.goto(f"{BASE}/login"); v.fill("#email", EB if who == "B" else EA); v.fill("#password", PW); v.click("button[type=submit]"); v.wait_for_url(re.compile("/dashboard"))
-        v.goto(f"{BASE}/room"); v.wait_for_load_state("networkidle")
+        v.goto(f"{BASE}/login?next=%2Froom"); v.fill("#email", EB if who == "B" else EA); v.fill("#password", PW); v.click("button[type=submit]"); v.wait_for_url(re.compile("/room")); v.wait_for_load_state("networkidle")  # หน้าแรกก็เป็นห้อง: ไม่แวะ จะได้ไม่ mark seen ก่อน
         both = False; bm = bs = None; end = time.time() + 14
         while time.time() < end:
             mb = v.locator("aside[aria-label='ปีที่แล้ววันนี้']"); sb = bubble(v)

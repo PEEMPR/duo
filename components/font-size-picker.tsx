@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { FONT_COOKIE, FONT_SCALES, fontScalePct, type FontScaleId } from "@/lib/font-scale";
 import { cn } from "@/lib/utils";
 
-const HINT_SIZE: Record<FontScaleId, string> = { sm: "text-sm", md: "text-base", lg: "text-xl", xl: "text-2xl" };
+const LABEL_SIZE: Record<FontScaleId, string> = { sm: "text-sm", md: "text-base", lg: "text-lg", xl: "text-xl" };
 
 export function FontSizePicker({ initial }: { initial: FontScaleId }) {
   const [value, setValue] = useState<FontScaleId>(initial);
@@ -46,12 +46,12 @@ export function FontSizePicker({ initial }: { initial: FontScaleId }) {
             tabIndex={active ? 0 : -1}
             onClick={() => choose(s.id)}
             className={cn(
-              "flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl border px-1 py-2 transition-colors outline-none hover:border-primary focus-visible:ring-[3px] focus-visible:ring-ring/50",
-              active && "border-primary bg-accent ring-2 ring-primary/30",
+              "flex min-h-12 min-w-0 items-center justify-center rounded-xl bg-muted px-1 py-2 text-center leading-tight font-semibold break-words transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring",
+              LABEL_SIZE[s.id],
+              active && "bg-primary text-primary-foreground hover:bg-primary",
             )}
           >
-            <span aria-hidden className={cn("leading-none font-medium", HINT_SIZE[s.id])}>ก</span>
-            <span className="text-xs">{s.label}</span>
+            {s.label}
           </button>
         );
       })}

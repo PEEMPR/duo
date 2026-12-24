@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { ChevronRight, PawPrint, Settings } from "lucide-react";
 import { toggleItemAction } from "@/app/actions";
+import { Planks } from "@/components/home/planks";
 import { PlanJar } from "@/components/home/plan-jar";
+import { WoodShelf } from "@/components/home/wood-shelf";
 import { TaskButton } from "@/components/home/task-button";
 import { skyAt, WindowView } from "@/components/home/window-view";
-import { moodEmoji } from "@/components/mood";
+import { moodLabel } from "@/components/mood";
+import { MoodFace } from "@/components/pet/pet-sprite";
 import { RoomClient } from "@/components/pet/room-client";
 import { getRoomState, getSummary } from "@/lib/core";
 import { db, requireActor } from "@/lib/server";
@@ -27,25 +30,26 @@ export default async function HomePage() {
     getRoomState(db(), actor).catch(() => null),
   ]);
   const together = s.couple.anniversary ? daysBetween(s.couple.anniversary, s.today) : null;
+  const counting = together !== null && together >= 0;
 
   return (
     // data-room-home: layout ถอดระยะขอบของ <main> ให้ห้องเต็มจอ
     <div data-room-home className="flex min-h-dvh flex-col">
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-9 md:max-w-3xl">
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-9 md:max-w-xl md:justify-center lg:max-w-4xl md:px-8 md:pt-8 xl:max-w-7xl">
         <header className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-2xl leading-tight font-bold">{s.couple.name}</h1>
-            {together !== null && together >= 0 && <p className="text-sm">อยู่ด้วยกันมา {together.toLocaleString("th-TH")} วัน</p>}
+            <h1 className={cn("truncate text-2xl leading-tight font-bold", counting && "md:sr-only")}>{s.couple.name}</h1>
+            {counting && <p className="text-sm md:text-2xl md:font-bold">อยู่ด้วยกันมา {together!.toLocaleString("th-TH")} วัน</p>}
           </div>
           <Link href="/room" aria-label="ห้องของน้อง" className={cn(iconButton, "md:hidden")}><PawPrint className="size-5" aria-hidden /></Link>
           <Link href="/settings" aria-label="ตั้งค่า" className={cn(iconButton, "md:hidden")}><Settings className="size-5" aria-hidden /></Link>
         </header>
-        <div className="grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
-          <div className="grid grid-cols-[1fr_1.12fr] items-start gap-4 [&>*]:min-w-0">
+        <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-[2.35fr_2.6fr] xl:gap-8 [&>*]:min-w-0">
+          <div className="grid grid-cols-[1fr_1.12fr] items-start gap-4 xl:grid-cols-[1fr_1.35fr] xl:gap-8 [&>*]:min-w-0">
             <WallCalendar s={s} tz={tz} />
-            <CheckinWindow s={s} tz={tz} />
+            <CheckinWindow s={s} tz={tz} partnerCharacter={room?.partner?.character ?? null} />
           </div>
-          <div className="grid grid-cols-[1.2fr_1fr] items-start gap-4 [&>*]:min-w-0">
+          <div className="grid grid-cols-[1.2fr_1fr] items-start gap-4 xl:gap-8 [&>*]:min-w-0">
             <TaskNote items={s.openItems} />
             <Shelf plan={s.activePlans[0]} note={s.recentNotes[0]} />
           </div>
@@ -60,18 +64,6 @@ export default async function HomePage() {
         )}
       </section>
     </div>
-  );
-}
-
-/** ร่องไม้กระดาน (รอยต่อสลับแผ่น) */
-function Planks() {
-  return (
-    <svg className="absolute inset-0 size-full" aria-hidden focusable="false">
-      <pattern id="planks" width="280" height="96" patternUnits="userSpaceOnUse">
-        <path d="M0 47H280M0 95H280M90 0V47M230 48V95" stroke="var(--floor-line)" strokeWidth="2" />
-      </pattern>
-      <rect width="100%" height="100%" fill="url(#planks)" />
-    </svg>
   );
 }
 
@@ -90,7 +82,7 @@ function WallCalendar({ s, tz }: { s: Summary; tz: string }) {
       <span className="bg-pop-deep px-2 py-1.5 text-sm font-semibold text-pop-foreground">
         {formatDateTh(s.today, { weekday: "short" })} {formatDateTh(s.today, { month: "long" })}
       </span>
-      <span className="pt-1.5 text-7xl leading-none font-bold">{formatDateTh(s.today, { day: "numeric" })}</span>
+      <span className="pt-1.5 text-7xl leading-none font-bold xl:pt-4 xl:text-[7rem]">{formatDateTh(s.today, { day: "numeric" })}</span>
       <span className="my-auto flex flex-col px-2.5 py-2 text-sm leading-snug">
         {birthday && <strong className="line-clamp-2 break-words">วันเกิด{birthday.isMe ? "ของเรา" : ` ${birthday.name}`} 🎂</strong>}
         {next ? (
@@ -108,10 +100,11 @@ function WallCalendar({ s, tz }: { s: Summary; tz: string }) {
 }
 
 /** หน้าต่าง: ม่านปิด = เรายังไม่เช็กอิน · เปิดแล้วเห็นว่าอีกฝ่ายเป็นยังไง */
-function CheckinWindow({ s, tz }: { s: Summary; tz: string }) {
+function CheckinWindow({ s, tz, partnerCharacter }: { s: Summary; tz: string; partnerCharacter: string | null }) {
   const { doneByMe, doneByPartner, partnerToday, streak } = s.checkin;
   const partner = s.couple.partner?.name;
   const hour = Number(formatTime(new Date().toISOString(), tz).slice(0, 2));
+  const mood = doneByMe && partner && doneByPartner ? partnerToday?.mood : undefined;
   let title: string;
   let sub: string;
   if (!doneByMe) {
@@ -121,7 +114,7 @@ function CheckinWindow({ s, tz }: { s: Summary; tz: string }) {
     title = "เช็กอินแล้ว";
     sub = `${streak} วันติดกัน`;
   } else if (doneByPartner) {
-    title = `${partner} ${moodEmoji(partnerToday?.mood)}`;
+    title = partner;
     sub = partnerToday?.need ? `อยากได้: ${partnerToday.need}` : `เช็กอินครบ ${streak} วันติดกัน`;
   } else {
     title = "เช็กอินแล้ว";
@@ -131,7 +124,8 @@ function CheckinWindow({ s, tz }: { s: Summary; tz: string }) {
     <Link href="/checkin" className={cn("relative block rounded-lg", focus)}>
       <WindowView sky={skyAt(hour)} open={doneByMe} />
       <span className="white-paper absolute inset-x-0 top-[48%] mx-auto flex w-[74%] -translate-y-1/2 flex-col rounded-[10px] bg-card px-2.5 py-2 text-center text-sm leading-snug text-card-foreground">
-        <strong className="line-clamp-2 break-words">{title}</strong>
+        {mood && <MoodFace character={partnerCharacter} mood={mood} size={44} title={moodLabel(mood)} className="mx-auto -mt-1" />}
+        <strong className={cn("break-words", mood ? "line-clamp-1" : "line-clamp-2")}>{title}</strong>
         <span className="line-clamp-2 break-words">{sub}</span>
       </span>
     </Link>
@@ -185,10 +179,7 @@ function Shelf({ plan, note }: { plan?: Summary["activePlans"][number]; note?: S
             {plan ? (total ? `เสร็จ ${done}/${total}` : "ยังไม่มีขั้นตอน") : "เริ่มแผนแรก"}
           </span>
         </span>
-        <svg viewBox="0 0 152 26" className="-mt-px block w-full" aria-hidden focusable="false">
-          <rect width="152" height="12" rx="3" fill="var(--wood)" />
-          <path d="M16 12v14M136 12v14" stroke="var(--wood)" strokeWidth="6" />
-        </svg>
+        <WoodShelf />
       </Link>
       <Link href="/notes" className={cn("white-paper block rotate-2 bg-card px-3 py-2.5 text-sm leading-snug text-card-foreground shadow-paper-sm", focus)}>
         <strong>{note ? "บันทึกล่าสุด" : "บันทึก"}</strong>

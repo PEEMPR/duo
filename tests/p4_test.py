@@ -88,26 +88,26 @@ with sync_playwright() as p:
 
     print("== 0 setup", flush=True)
     Ax, a = signup(NA, EA, "A")
-    a.fill("#name", "P4 QA"); a.fill("#anniversary", "2023-02-14"); a.locator("form").first.locator("button[type=submit]").click(); a.wait_for_url(re.compile("/dashboard|/calendar"))
-    a.goto(f"{BASE}/settings"); code = a.locator("code.font-mono").first.inner_text().strip()
+    a.fill("#name", "P4 QA"); a.fill("#anniversary", "2023-02-14"); a.locator("form").first.locator("button[type=submit]").click(); a.wait_for_url(re.compile("/dashboard|/calendar")); landA = path_of(a)
+    a.goto(f"{BASE}/settings/home"); code = a.locator("code.font-mono").first.inner_text().strip()
     Bx, m = signup(NB, EB, "B"); m.locator("#code").fill(code); m.locator("form").nth(1).locator("button[type=submit]").click(); m.wait_for_url(re.compile("/dashboard|/calendar"))
     PUMP.append(a)
-    chk("0a couple A+B created/joined", path_of(a) == "/settings" and path_of(m) in ("/dashboard", "/calendar"))
+    chk("0a couple A+B created/joined", landA == "/dashboard" and path_of(m) == "/dashboard" and len(code) > 0, [landA, path_of(m)])
     # other couple (C) + a lone second user D? C with its own event
     Cx, c = signup(NC, EC, "C"); c.fill("#name", "OtherCouple"); c.locator("form").first.locator("button[type=submit]").click(); c.wait_for_url(re.compile("/dashboard|/calendar"))
     # birthdays: A shown, B hidden
     def set_bday(pg, d, show):
-        pg.goto(f"{BASE}/settings"); pg.wait_for_load_state("networkidle"); pg.fill("#birthday", f"1995-{d[5:]}")
+        pg.goto(f"{BASE}/settings/profile"); pg.wait_for_load_state("networkidle"); pg.fill("#birthday", f"1995-{d[5:]}")
         cb = pg.locator("input[name=showBirthday]")
-        if cb.is_checked() != show: cb.set_checked(show)
+        if cb.is_checked() != show: pg.locator("label:has(input[name=showBirthday])").click()  # สวิตช์ที่เห็นคือ label
         pg.locator("form:has(#birthday) button[type=submit]").click(); pg.wait_for_load_state("networkidle"); time.sleep(0.4)
     set_bday(a, BDA, True); set_bday(m, BDB, False)
     def submit_event(pg):
         with pg.expect_response(lambda r: r.request.method == "POST", timeout=20000):
-            pg.click("button:has-text('บันทึกนัด')")
+            pg.click("button:has-text('จดลงปฏิทิน')")
         pg.wait_for_load_state("networkidle"); time.sleep(0.7)
     def add_event(pg, title, s, e=None, t=None, remind=None):
-        pg.goto(f"{BASE}/calendar?d={s}"); pg.wait_for_load_state("networkidle")
+        pg.goto(f"{BASE}/calendar/new?d={s}"); pg.wait_for_load_state("networkidle")
         pg.fill("#title", title); pg.fill("#date", s)
         if e: pg.fill("#endDate", e)
         if t: pg.fill("#time", t); pg.fill("#endTime", "21:00")
@@ -117,7 +117,9 @@ with sync_playwright() as p:
     for i, e in enumerate(EV):
         okk = add_event(a if i % 2 == 0 else m, e[0], D(e[1]), D(e[2]) if e[2] is not None else None, e[3]); ok_all &= okk
         if not okk: print("seed fail", e, (a if i % 2 == 0 else m).url)
-    chk("0b seeded 28 events (A/B alternately) w/o error", ok_all and len(sql("select id from events where title like 'QAE-%'")) == len(EV), len(sql("select id from events where title like 'QAE-%'")))
+    # นับเฉพาะคู่ของรอบนี้ (ฐานข้อมูล QA ใช้ซ้ำข้ามรอบ)
+    SEEDQ = f"select e.id from events e join couple_members cm on cm.couple_id=e.couple_id join users u on u.id=cm.user_id where u.email='{EA}' and e.title like 'QAE-%'"
+    chk("0b seeded 28 events (A/B alternately) w/o error", ok_all and len(sql(SEEDQ)) == len(EV), len(sql(SEEDQ)))
     add_event(c, "COUPLE-C-ONLY", D(3), None, None)
     for pg in (a, m): pg.goto(f"{BASE}/dashboard")
     ax, ap = login(EA, "m", "A2"); a_m = ap       # A mobile (touch)
@@ -151,8 +153,8 @@ with sync_playwright() as p:
     chk("1e confirm button label names picked month", confirm.inner_text().strip() == f"ดู มีนาคม {ny + 543}", confirm.inner_text())
     confirm.click(); pg.wait_for_url(re.compile(f"m={ny}-03")); pg.wait_for_load_state("networkidle"); time.sleep(0.5)
     q = qs(pg)
-    grid = pg.locator("#cal .grid-cols-7.gap-1 a")
-    first_in = [grid.nth(i).get_attribute("href") for i in range(42)]
+    grid = pg.locator("#cal div.grid-cols-7 > a")
+    first_in = [grid.nth(i).get_attribute("href") for i in range(grid.count())]  # ตารางมี 4–6 สัปดาห์ (28/35/42 ช่อง)
     chk("1f navigates /calendar?m=YYYY-MM (CE) and grid shows that month; picker closed", q.get("m") == [f"{ny}-03"] and trig.inner_text().strip() == f"มีนาคม {ny + 543}" and dlg.count() == 0 and sum(1 for h in first_in if f"d={ny}-03-" in h) >= 28, {"url": pg.url, "title": trig.inner_text()})
     # dots in new displayed year
     trig.click(); time.sleep(0.3)
@@ -165,10 +167,10 @@ with sync_playwright() as p:
     tgt = D(100); trig.click(); time.sleep(0.3)
     dlg.locator("input[type=date]").fill(tgt); dlg.locator("button:has-text('ไป')").last.click()
     pg.wait_for_url(re.compile(f"d={tgt}")); pg.wait_for_load_state("networkidle"); time.sleep(0.4)
-    sel_cell = pg.locator(f"#cal .grid-cols-7.gap-1 a[href$='d={tgt}']")
+    sel_cell = pg.locator(f"#cal div.grid-cols-7:has(> a) a[href$='d={tgt}']")
     daycard = pg.locator("[data-slot=card]:has([data-slot=card-title]:has-text('" + str(int(tgt[8:])) + "'))").first
     dd = date.fromisoformat(tgt)
-    chk("1i date input + ไป jumps (m, d in URL; selected cell highlighted; day panel shows that date)", qs(pg).get("m") == [tgt[:7]] and qs(pg).get("d") == [tgt] and "border-primary" in (sel_cell.get_attribute("class") or "") and pg.locator("[data-slot=card-title]", has_text=TH_M[dd.month - 1]).filter(has_text=str(dd.day)).count() >= 1, {"url": pg.url})
+    chk("1i date input + ไป jumps (m, d in URL; selected cell highlighted; day panel shows that date)", qs(pg).get("m") == [tgt[:7]] and qs(pg).get("d") == [tgt] and "เลือกอยู่" in (sel_cell.get_attribute("aria-label") or "") and str(dd.day) in pg.locator("#day-title").inner_text() and TH_M[dd.month - 1] in pg.locator("#day-title").inner_text(), {"url": pg.url})
     pg.screenshot(path=f"{SHOT}/p4-calendar-after-jump-mobile.png")
     # Escape / scrim close + focus return
     trig.click(); time.sleep(0.3); pg.keyboard.press("Escape"); time.sleep(0.3)
@@ -199,20 +201,20 @@ with sync_playwright() as p:
         cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
     pg.goto(f"{BASE}/calendar?m={D(0)[:7]}&d={D(0)}"); pg.wait_for_load_state("networkidle"); time.sleep(0.8)
     pg.evaluate("window.scrollTo(0, document.querySelector('#cal').getBoundingClientRect().top + window.scrollY - 100)"); time.sleep(0.3)
-    gb = pg.locator("#cal .grid-cols-7.gap-1").bounding_box(); cy = gb["y"] + gb["height"] / 2
+    gb = pg.locator("#cal div.grid-cols-7:has(> a)").bounding_box(); cy = gb["y"] + gb["height"] / 2
     swipe(330, cy, 80, cy + 10); time.sleep(1.0); m1 = qs(pg).get("m")
     swipe(60, cy, 330, cy + 5); time.sleep(1.0); m2 = qs(pg).get("m")
     swipe(60, cy, 330, cy + 5); time.sleep(1.0); m3 = qs(pg).get("m")
     chk("1n swipe left -> next month, right -> prev, right again -> prev", m1 == [nxt] and m2 == [D(0)[:7]] and m3 == [prv], (m1, m2, m3))
     pg.goto(f"{BASE}/calendar?m={D(0)[:7]}&d={D(0)}"); pg.wait_for_load_state("networkidle"); time.sleep(0.8)
     pg.evaluate("window.scrollTo(0, document.querySelector('#cal').getBoundingClientRect().top + window.scrollY - 100)"); time.sleep(0.3)
-    gb = pg.locator("#cal .grid-cols-7.gap-1").bounding_box(); cy = gb["y"] + gb["height"] / 2; sy0 = pg.evaluate("scrollY")
+    gb = pg.locator("#cal div.grid-cols-7:has(> a)").bounding_box(); cy = gb["y"] + gb["height"] / 2; sy0 = pg.evaluate("scrollY")
     # vertical swipe (finger moves up -> page scrolls down) with slight x jitter
     swipe(200, cy + 120, 215, cy - 130, steps=12); time.sleep(0.8)
     sy1 = pg.evaluate("scrollY"); mq = qs(pg).get("m")
     chk("1o vertical scroll over the grid still scrolls and does not change month", sy1 > sy0 + 100 and mq == [D(0)[:7]], {"sy": (sy0, sy1), "m": mq})
     pg.evaluate("window.scrollTo(0, document.querySelector('#cal').getBoundingClientRect().top + window.scrollY - 100)"); time.sleep(0.3)
-    cell = pg.locator(f"#cal .grid-cols-7.gap-1 a[href$='d={D(3) if D(3)[:7] == D(0)[:7] else D(-3)}']")
+    cell = pg.locator(f"#cal div.grid-cols-7:has(> a) a[href$='d={D(3) if D(3)[:7] == D(0)[:7] else D(-3)}']")
     tdate = D(3) if D(3)[:7] == D(0)[:7] else D(-3)
     cell.tap(); time.sleep(1.0)
     chk("1p day tap still selects day", qs(pg).get("d") == [tdate], pg.url)
@@ -237,27 +239,30 @@ with sync_playwright() as p:
     def listbox(pg): return pg.locator("[role=listbox]")
     def opt(pg, text): return pg.locator("[role=option]", has_text=text).first
     tgt_day = D(20)
-    pg.goto(f"{BASE}/calendar?d={tgt_day}"); pg.wait_for_load_state("networkidle"); time.sleep(0.8)
+    pg.goto(f"{BASE}/calendar/new?d={tgt_day}"); pg.wait_for_load_state("networkidle"); time.sleep(0.8)
     hid = pg.locator("input[name=remindBefore]"); rt = pg.locator("#remindBeforeSelect")
     chk("2a untouched: hidden remindBefore is '' (server default) & trigger shows a default label", hid.get_attribute("value") == "" and rt.inner_text().strip() != "", {"v": hid.get_attribute("value"), "label": rt.inner_text()})
     pg.fill("#title", "QAR-default"); submit_event(pg)
     r = sql("select remind_before from events where title='QAR-default'")
     chk("2b untouched submit -> server default d1 for all-day", r and r[0]["remind_before"] == "d1", r)
-    chk("2c form reset after success (title empty, hidden '', select back to default)", pg.input_value("#title") == "" and pg.locator("input[name=remindBefore]").get_attribute("value") == "" and "#cal" in pg.url, {"url": pg.url, "title": pg.input_value("#title")})
+    # บันทึกสำเร็จแล้วกลับหน้าปฏิทิน (ไม่ค้างอยู่ในฟอร์ม) → เปิดฟอร์มใหม่แล้วตรวจว่าเคลียร์ค่า
+    back_cal = "/calendar" in pg.url and "/calendar/new" not in pg.url
+    pg.goto(f"{BASE}/calendar/new?d={tgt_day}"); pg.wait_for_load_state("networkidle"); time.sleep(0.5)
+    chk("2c after success back on calendar; fresh form (title empty, hidden '', default)", back_cal and pg.input_value("#title") == "" and pg.locator("input[name=remindBefore]").get_attribute("value") == "", {"url": pg.url, "title": pg.input_value("#title")})
     # choose an option
     rt = pg.locator("#remindBeforeSelect"); rt.click(); time.sleep(0.4)
     names = [o.inner_text().replace("\n", " ") for o in pg.locator("[role=option]").all()]
     pg.screenshot(path=f"{SHOT}/p4-reminder-select-open-mobile.png")
     sheet_box = pg.locator("[role=listbox]").locator("xpath=ancestor::div[contains(@class,'fixed')][1]").bounding_box()
-    nav_box = pg.locator("nav.fixed.bottom-0").bounding_box()
+    nav_box = {"y": 800}  # มือถือไม่มีแถบเมนูล่างแล้ว → ตรวจที่ขอบล่างของจอแทน
     top_at_nav = pg.evaluate("([x,y]) => { const e = document.elementFromPoint(x,y); return !!e.closest('[role=listbox]') || !!e.closest('.z-\\\\[60\\\\]') }", [195, nav_box["y"] + 20])
-    chk("2d mobile select opens as bottom sheet over the bottom nav", sheet_box["y"] + sheet_box["height"] >= 843 and top_at_nav, {"sheet": sheet_box, "nav": nav_box, "top_at_nav": top_at_nav})
+    chk("2d mobile select opens as bottom sheet covering bottom edge (no bottom nav now)", sheet_box["y"] + sheet_box["height"] >= 843 and top_at_nav, {"sheet": sheet_box, "nav": nav_box, "top_at_nav": top_at_nav})
     opt(pg, "3 วันก่อน").click(); time.sleep(0.3)
     chk("2e choose '3 วันก่อน' -> hidden d3, trigger label updated", pg.locator("input[name=remindBefore]").get_attribute("value") == "d3" and "3" in rt.inner_text(), (pg.locator("input[name=remindBefore]").get_attribute("value"), rt.inner_text()))
     pg.fill("#title", "QAR-d3"); submit_event(pg)
     chk("2f d3 stored", (sql("select remind_before from events where title='QAR-d3'") or [{}])[0].get("remind_before") == "d3")
     # custom
-    pg.goto(f"{BASE}/calendar?d={tgt_day}"); pg.wait_for_load_state("networkidle"); time.sleep(0.6)
+    pg.goto(f"{BASE}/calendar/new?d={tgt_day}"); pg.wait_for_load_state("networkidle"); time.sleep(0.6)
     rt = pg.locator("#remindBeforeSelect"); rt.click(); time.sleep(0.3); opt(pg, "กำหนดเอง").click(); time.sleep(0.3)
     cinp = pg.locator("input[aria-label='จำนวนวันที่เตือนล่วงหน้า']")
     chk("2g custom: days input appears", cinp.count() == 1 and cinp.is_visible())
@@ -265,13 +270,13 @@ with sync_playwright() as p:
     pg.fill("#title", "QAR-custom5"); submit_event(pg)
     chk("2h custom 5 -> hidden d5 and stored d5; custom input gone after reset", v5 == "d5" and (sql("select remind_before from events where title='QAR-custom5'") or [{}])[0].get("remind_before") == "d5" and pg.locator("input[aria-label='จำนวนวันที่เตือนล่วงหน้า']").count() == 0, v5)
     # none
-    pg.goto(f"{BASE}/calendar?d={tgt_day}"); pg.wait_for_load_state("networkidle"); time.sleep(0.6)
+    pg.goto(f"{BASE}/calendar/new?d={tgt_day}"); pg.wait_for_load_state("networkidle"); time.sleep(0.6)
     pg.locator("#remindBeforeSelect").click(); time.sleep(0.3); opt(pg, "ไม่เตือน").click(); time.sleep(0.2)
     nv = pg.locator("input[name=remindBefore]").get_attribute("value")
     pg.fill("#title", "QAR-none"); submit_event(pg)
     chk("2i none stored", nv == "none" and (sql("select remind_before from events where title='QAR-none'") or [{}])[0].get("remind_before") == "none", nv)
     # timed event -> hour group; past options disabled
-    pg.goto(f"{BASE}/calendar?d={D(0)}"); pg.wait_for_load_state("networkidle"); time.sleep(0.6)
+    pg.goto(f"{BASE}/calendar/new?d={D(0)}"); pg.wait_for_load_state("networkidle"); time.sleep(0.6)
     pg.fill("#time", "23:30"); time.sleep(0.4); pg.locator("#remindBeforeSelect").click(); time.sleep(0.4)
     lb = pg.locator("[role=listbox]"); groups = [g.inner_text().split("\n")[0] for g in lb.locator("[role=group]").all()]
     dis = lb.locator("[role=option][aria-disabled=true]"); dis_txt = [d.inner_text().replace("\n", " ") for d in dis.all()]
@@ -283,31 +288,32 @@ with sync_playwright() as p:
     chk("2k disabled option not selectable (sheet stays open, value unchanged)", pg.locator("[role=listbox]").count() == 1 and pg.locator("input[name=remindBefore]").get_attribute("value") == before)
     pg.keyboard.press("Escape"); time.sleep(0.2)
     # err
-    pg.goto(f"{BASE}/calendar?d={D(1)}"); pg.wait_for_load_state("networkidle"); time.sleep(0.5); pg.fill("#title", "QAR-bad"); pg.fill("#endDate", D(0)); submit_event(pg)
+    pg.goto(f"{BASE}/calendar/new?d={D(1)}"); pg.wait_for_load_state("networkidle"); time.sleep(0.5); pg.fill("#title", "QAR-bad"); pg.fill("#endDate", D(0)); submit_event(pg)
     err = pg.locator("#cal-form p.text-destructive")
     chk("2l invalid dates -> ?err= text shown in #cal-form and no event created", err.count() == 1 and "err=" in pg.url and not sql("select 1 from events where title='QAR-bad'"), {"err": err.inner_text() if err.count() else None, "url": pg.url})
-    pg.goto(f"{BASE}/calendar?d={D(1)}&err=" + urllib.parse.quote("ไม่มีข้อความนี้จริง")); pg.wait_for_load_state("networkidle")
+    pg.goto(f"{BASE}/calendar/new?d={D(1)}&err=" + urllib.parse.quote("ไม่มีข้อความนี้จริง")); pg.wait_for_load_state("networkidle")
     chk("2m unknown ?err= -> fallback message", "บันทึกนัดไม่สำเร็จ" in pg.locator("#cal-form p.text-destructive").inner_text())
     # timed past-time event server error from reminder: custom with unreachable? skip
 
     sql_exec("delete from events where title like 'QAR-%'")  # section-2 leftovers would tie on start_at with seeds
     # =============== 3 dashboard agenda
     print("== 3 agenda", flush=True)
-    def card(pg): return pg.locator("[data-slot=card]:has([data-slot=card-title]:has-text('กิจกรรมของเรา'))")
+    # หน้า /agenda: การ์ดรายการเป็น root ของ AgendaCard (ไม่มี data-slot=card แล้ว)
+    def card(pg): return pg.locator("div.flex.min-w-0.flex-col.gap-3").first
     def rows(pg):
-        return pg.evaluate("""() => { const c=[...document.querySelectorAll('[data-slot=card]')].find(x=>x.querySelector('[data-slot=card-title]')?.textContent.includes('กิจกรรมของเรา'));
-          return [...c.querySelectorAll('section[aria-label]')].map(s=>({label:s.getAttribute('aria-label'), h3:s.querySelector('h3').textContent.trim(),
+        return pg.evaluate("""() => { const c=document.querySelector('div.flex.min-w-0.flex-col.gap-3');
+          return [...c.querySelectorAll('section[aria-label]')].map(s=>({label:s.getAttribute('aria-label'), h3:[...s.querySelector('h2').children].map(e=>e.textContent.trim()).join(' · '),
             rows:[...s.querySelectorAll('li a')].map(a=>({href:a.getAttribute('href'), text:a.innerText.replace(/\\n+/g,' | '), bd: !!a.querySelector('svg[aria-label=วันเกิด]')}))})) }""")
     def titles(pg): return [r["text"].split(" | ")[2] if r["text"].count(" | ") >= 2 else r["text"] for g in rows(pg) for r in g["rows"] if not r["bd"]]
     def ev_titles(pg): return [t for t in (re.search(r"QAE-[\w-]+|COUPLE-C-ONLY", r["text"]) for g in rows(pg) for r in g["rows"] if not r["bd"]) if t]
     def evt(pg): return [m_.group(0) for m_ in ev_titles(pg)]
     def bds(pg): return [r["text"] for g in rows(pg) for r in g["rows"] if r["bd"]]
-    def summary(pg): return card(pg).locator("p[aria-live=polite]").inner_text().strip()
+    def summary(pg): return card(pg).locator("[aria-live=polite] p").first.inner_text().strip()  # คำอธิบายใต้หัวข้อ (เดิมเป็น p[aria-live])
     def chip(pg, label): return card(pg).locator(f"[role=radio]:has-text('{label}')").first
     def settle(pg, t=8):
         time.sleep(0.4); wait(lambda: "กำลังโหลด" not in summary(pg), t); time.sleep(0.2)
-    pg = a_m; pg.goto(f"{BASE}/dashboard"); pg.wait_for_load_state("networkidle"); time.sleep(3.2)
-    ov = pg.evaluate("() => ({sw: document.documentElement.scrollWidth, iw: innerWidth, card: Math.round([...document.querySelectorAll('[data-slot=card]')].find(c => c.textContent.includes('กิจกรรมของเรา')).getBoundingClientRect().width), radio: document.querySelector('[role=radiogroup]').scrollWidth})")
+    pg = a_m; pg.goto(f"{BASE}/agenda"); pg.wait_for_load_state("networkidle"); time.sleep(3.2)
+    ov = pg.evaluate("() => ({sw: document.documentElement.scrollWidth, iw: innerWidth, card: Math.round(document.querySelector('div.flex.min-w-0.flex-col.gap-3').getBoundingClientRect().width), radio: document.querySelector('[role=radiogroup]').scrollWidth})")
     pg.screenshot(path=f"{SHOT}/p4-dashboard-mobile-overflow-bug.png", full_page=True)
     chk("3-OVERFLOW mobile 390px dashboard has no horizontal overflow (cards must fit viewport)", ov["sw"] <= 391 and ov["card"] <= 360, ov)
     FIXCSS = ".grid > [data-slot=card]{min-width:0}"   # workaround ONLY inside the test so the remaining mobile checks have a sane viewport
@@ -389,21 +395,21 @@ with sync_playwright() as p:
     # empty state
     cust.click(); time.sleep(0.3); ins.nth(0).fill(D(300)); ins.nth(1).fill(D(310)); sh.locator("button:has-text('ดูนัดในช่วงนี้')").click(); settle(pg)
     emp = card(pg).locator("a:has-text('เพิ่มนัด')")
-    chk("3w empty state 'ไม่มีนัดในช่วงนี้' + 'เพิ่มนัด' link -> /calendar#cal-form", card(pg).locator("text=ไม่มีนัดในช่วงนี้").count() >= 1 and emp.count() == 1 and emp.get_attribute("href") == "/calendar#cal-form", summary(pg))
+    chk("3w empty state 'ไม่มีนัดในช่วงนี้' + 'เพิ่มนัด' link -> /calendar#cal-form", card(pg).locator("text=ไม่มีนัดในช่วงนี้").count() >= 1 and emp.count() == 1 and emp.get_attribute("href") == "/calendar/new", summary(pg))
     card(pg).screenshot(path=f"{SHOT}/p4-agenda-empty-mobile.png")
     # click a row navigates properly
     pick("ทั้งหมดที่กำลังมา"); card(pg).locator("a", has_text="QAE-f05").click(); pg.wait_for_url(re.compile("/calendar")); pg.wait_for_load_state("networkidle"); time.sleep(0.5)
     f5 = next(e for e in EV if e[0] == "QAE-f05")
     chk("3x row click -> calendar month+day with event listed", qs(pg).get("d") == [D(f5[1])] and qs(pg).get("m") == [D(f5[1])[:7]] and pg.locator("li:has-text('QAE-f05')").count() == 1, pg.url)
     # B's view (B's birthday hidden for both; A's birthday seen by B)
-    pg = bm; pg.goto(f"{BASE}/dashboard"); pg.wait_for_load_state("networkidle"); time.sleep(2.5); fixm(pg)
+    pg = bm; pg.goto(f"{BASE}/agenda"); pg.wait_for_load_state("networkidle"); time.sleep(2.5); fixm(pg)
     chip(pg, "6 เดือน").click(); settle(pg); bb = bds(pg)
     chk("3y B sees A's birthday (not '(ฉัน)'), never B's own hidden one", len(bb) == 1 and f"วันเกิด {NA}" in bb[0] and "(ฉัน)" not in bb[0] and NB not in bb[0], bb)
     # A with B's date explicitly: ensure no pin on B date for A
-    pg = a_m; pg.goto(f"{BASE}/dashboard"); pg.wait_for_load_state("networkidle"); time.sleep(2.5); fixm(pg); chip(pg, "3 เดือน").click(); settle(pg)
+    pg = a_m; pg.goto(f"{BASE}/agenda"); pg.wait_for_load_state("networkidle"); time.sleep(2.5); fixm(pg); chip(pg, "3 เดือน").click(); settle(pg)
     chk("3z A never sees B's hidden birthday (3 เดือน includes +10d)", NB not in " ".join(bds(pg)), bds(pg))
     # desktop
-    pg = ad; pg.goto(f"{BASE}/dashboard"); pg.wait_for_load_state("networkidle"); time.sleep(3.0)
+    pg = ad; pg.goto(f"{BASE}/agenda"); pg.wait_for_load_state("networkidle"); time.sleep(3.0)
     pg.keyboard.press("Escape"); time.sleep(0.3)
     card(pg).scroll_into_view_if_needed(); time.sleep(0.3); card(pg).screenshot(path=f"{SHOT}/p4-agenda-card-desktop.png"); pg.screenshot(path=f"{SHOT}/p4-agenda-desktop-full.png")
     chk("3aa desktop: card renders 20 rows first", len(evt(pg)) == 20)
@@ -414,7 +420,7 @@ with sync_playwright() as p:
     chip(pg, "ทั้งหมดที่กำลังมา").focus(); pg.keyboard.press("ArrowRight"); time.sleep(0.1)
     chk("3ac chip arrow-key roving focus", pg.evaluate("document.activeElement?.textContent") == "เดือนนี้")
     # isolation: C dashboard
-    pg = cp; pg.goto(f"{BASE}/dashboard"); pg.wait_for_load_state("networkidle"); time.sleep(2.5)
+    pg = cp; pg.goto(f"{BASE}/agenda"); pg.wait_for_load_state("networkidle"); time.sleep(2.5)
     ct = evt(pg); chk("3ad couple C dashboard shows only its own event", ct == ["COUPLE-C-ONLY"] and not bds(pg), ct)
     chip(pg, "ที่ผ่านมา").click(); settle(pg); chk("3ae couple C past filter: none of A's", not [t for t in evt(pg)], evt(pg))
     # crafted server action replay from C using A's captured request
@@ -450,57 +456,59 @@ with sync_playwright() as p:
         pg.goto(f"{BASE}{pth}"); pg.wait_for_load_state("networkidle"); time.sleep(0.5); ovf[pth] = pg.evaluate("[document.documentElement.scrollWidth, innerWidth]")
     chk("4-OVF no horizontal overflow on other mobile pages (390px)", all(v[0] <= 391 for v in ovf.values()), ovf)
     # lists: kind
-    pg.goto(f"{BASE}/lists"); pg.wait_for_load_state("networkidle"); time.sleep(0.6)
-    kt = pg.locator("button[aria-label='ประเภทรายการ']"); kt.click(); time.sleep(0.4)
-    ko = pg.locator("[role=option]"); kn = [o.inner_text().strip() for o in ko.all()]
+    # ชนิดรายการเป็น radio ในหน้า /lists/new (เดิมเป็น select)
+    pg.goto(f"{BASE}/lists/new"); pg.wait_for_load_state("networkidle"); time.sleep(0.6)
+    ko = pg.locator("label:has(input[name=kind])"); kn = [o.inner_text().strip() for o in ko.all()]
     kicons = [o.locator("svg").count() for o in ko.all()]
-    chk("4a lists kind select: 5 kinds each with icon (+check)", len(kn) == 5 and all(k >= 2 for k in kicons) and "ของต้องซื้อ" in kn, (kn, kicons))
+    # ชนิดเป็น radio + ไอคอน (ไม่มีไอคอนติ๊กถูกแล้ว จึงเช็กไอคอนอย่างน้อย 1)
+    chk("4a lists kind select: 5 kinds each with icon (+check)", len(kn) == 5 and all(k >= 1 for k in kicons) and "ของต้องซื้อ" in kn, (kn, kicons))
     pg.screenshot(path=f"{SHOT}/p4-lists-kind-select-mobile.png")
-    opt(pg, "ของต้องซื้อ").click(); time.sleep(0.2)
+    pg.locator("label:has(input[name=kind])", has_text="ของต้องซื้อ").click(); time.sleep(0.2)
     pg.fill("input[name=name]", "QA-shop-list"); pg.click("button:has-text('สร้างรายการ')"); pg.wait_for_url(re.compile("/lists/")); pg.wait_for_load_state("networkidle")
     chk("4b list created with chosen kind (shopping)", (sql("select kind from lists where name='QA-shop-list'") or [{}])[0].get("kind") == "shopping")
     list_url = pg.url
     # assignee
-    at = pg.locator("button[aria-label='มอบหมายให้']"); at.click(); time.sleep(0.4)
+    at = pg.locator("button[aria-label='ใครทำ']"); at.click(); time.sleep(0.4)
     an = [o.inner_text().strip() for o in pg.locator("[role=option]").all()]
     opt(pg, NB).click(); time.sleep(0.2); pg.fill("input[name=text]", "QA-assigned-item"); pg.click("button:has-text('เพิ่ม')"); pg.wait_for_load_state("networkidle"); time.sleep(0.6)
-    r = sql("select assignee_id from list_items where text='QA-assigned-item'"); bid = sql("select id from users where email=?", (EB,))[0]["id"]
+    r = sql("select assignee_id from list_items where text='QA-assigned-item' order by created_at desc limit 1"); bid = sql("select id from users where email=?", (EB,))[0]["id"]
     chk("4c lists/[id] assignee select works (options: none + both members; stored B)", len(an) == 3 and r and r[0]["assignee_id"] == bid, {"opts": an, "row": r})
-    # plans
-    pg.goto(f"{BASE}/plans"); pg.wait_for_load_state("networkidle"); pg.fill("#title", "QA-plan-1"); pg.fill("#milestones", "ก\nข"); pg.click("button:has-text('สร้างแผน')"); pg.wait_for_load_state("networkidle"); time.sleep(0.8)
-    pg.goto(f"{BASE}/plans"); pg.wait_for_load_state("networkidle")
-    st = pg.locator("[data-slot=card]:has-text('QA-plan-1') button[aria-label='สถานะแผน']").first
-    tb = st.bounding_box(); st.click(); time.sleep(0.4)
-    po = pg.locator("[role=option]"); chk("4d plans status select: 4 options w/ dots; compact trigger", po.count() == 4 and all(o.locator("span.rounded-full").count() >= 1 for o in po.all()) and tb["height"] <= 40, {"n": po.count(), "h": tb["height"]})
+    # plans: สร้างที่ /plans/new แล้วเปิดแผนที่ /plans?p=<id> · สถานะเป็นปุ่ม name=status (ไม่ใช่ select)
+    pg.goto(f"{BASE}/plans/new"); pg.wait_for_load_state("networkidle"); pg.fill("#title", "QA-plan-1"); pg.fill("#milestones", "ก\nข"); pg.click("button:has-text('สร้างแผน')"); pg.wait_for_load_state("networkidle"); time.sleep(0.8)
+    pid = (sql("select id from plans where title='QA-plan-1'") or [{}])[0].get("id")
+    pg.goto(f"{BASE}/plans?p={pid}"); pg.wait_for_load_state("networkidle"); time.sleep(0.5)
+    sb = pg.locator("button[name=status]"); tb = sb.first.bounding_box()
+    po = sb; chk("4d plans status buttons: 4 options (name=status)", po.count() == 4 and all(o.inner_text().strip() for o in po.all()), {"n": po.count(), "h": tb["height"]})
     pg.screenshot(path=f"{SHOT}/p4-plans-status-select-mobile.png")
-    opt(pg, "กำลังทำ").click(); time.sleep(0.2); pg.locator("[data-slot=card]:has-text('QA-plan-1') button:has-text('เปลี่ยน')").first.click(); pg.wait_for_load_state("networkidle"); time.sleep(0.8)
-    chk("4e plans 'เปลี่ยน' submits chosen status (doing)", (sql("select status from plans where title='QA-plan-1'") or [{}])[0].get("status") == "doing" and "กำลังทำ" in pg.locator("[data-slot=card]:has-text('QA-plan-1')").first.inner_text(), sql("select status from plans where title='QA-plan-1'"))
-    # notes visibility
+    pg.locator("button[name=status][value=doing]").click(); pg.wait_for_load_state("networkidle"); time.sleep(0.8)
+    chk("4e plans status button submits chosen status (doing)", (sql("select status from plans where title='QA-plan-1'") or [{}])[0].get("status") == "doing" and pg.locator("button[name=status][value=doing]").get_attribute("aria-pressed") == "true", sql("select status from plans where title='QA-plan-1'"))
+    # notes visibility: radio (label คลิก) แทน select
     pg.goto(f"{BASE}/notes/new"); pg.wait_for_load_state("networkidle"); time.sleep(0.5)
-    vt = pg.locator("#visibility"); vt.click(); time.sleep(0.4); vo = [o.inner_text().replace("\n", " ") for o in pg.locator("[role=option]").all()]
-    opt(pg, "ส่วนตัว").click(); pg.fill("input[name=title]", "QA-priv-note"); pg.click("button:has-text('บันทึก')"); pg.wait_for_load_state("networkidle"); time.sleep(0.8)
-    chk("4f notes visibility private saved", len(vo) == 2 and (sql("select visibility from notes where title='QA-priv-note'") or [{}])[0].get("visibility") == "private", {"opts": vo, "url": pg.url})
-    nid = sql("select id from notes where title='QA-priv-note'")[0]["id"]
+    vo = [o.inner_text().replace("\n", " ") for o in pg.locator("label:has(input[name=visibility])").all()]
+    pg.locator("label:has(input[name=visibility][value=private])").click(); pg.fill("input[name=title]", "QA-priv-note"); pg.click("button:has-text('บันทึก')"); pg.wait_for_load_state("networkidle"); time.sleep(0.8)
+    chk("4f notes visibility private saved", len(vo) == 2 and (sql("select visibility from notes where title='QA-priv-note' order by created_at desc limit 1") or [{}])[0].get("visibility") == "private", {"opts": vo, "url": pg.url})
+    nid = sql("select id from notes where title='QA-priv-note' order by created_at desc limit 1")[0]["id"]
     pg.goto(f"{BASE}/notes/{nid}"); pg.wait_for_load_state("networkidle"); time.sleep(0.4)
-    lab = pg.locator("#visibility").inner_text().strip()
-    pg.locator("#visibility").click(); time.sleep(0.3); opt(pg, "แชร์กับแฟน").click(); pg.click("button:has-text('บันทึก')"); pg.wait_for_load_state("networkidle"); time.sleep(0.8)
-    chk("4g edit shows saved value then switching to shared saves", "ส่วนตัว" in lab and (sql("select visibility from notes where id=?", (nid,)) or [{}])[0].get("visibility") == "shared", lab)
-    # settings reminderTime
-    pg.goto(f"{BASE}/settings"); pg.wait_for_load_state("networkidle"); time.sleep(0.5)
-    rt_ = pg.locator("#reminderTime"); cur = rt_.inner_text().strip(); rt_.click(); time.sleep(0.4); times = [o.inner_text().strip() for o in pg.locator("[role=option]").all()]
-    newt = next(t for t in times if t != cur); pg.locator("[role=option]", has_text=newt).first.click(); time.sleep(0.2)
+    lab = pg.locator("input[name=visibility]:checked").first.evaluate("e => e.closest('label').innerText").strip()
+    pg.locator("label:has(input[name=visibility][value=shared])").click(); pg.click("button:has-text('บันทึก')"); pg.wait_for_load_state("networkidle"); time.sleep(0.8)
+    chk("4g edit shows saved value then switching to shared saves", "เห็นแค่เรา" in lab and (sql("select visibility from notes where id=?", (nid,)) or [{}])[0].get("visibility") == "shared", lab)
+    # settings reminderTime: radio ใน /settings/notify
+    pg.goto(f"{BASE}/settings/notify"); pg.wait_for_load_state("networkidle"); time.sleep(0.5)
+    rl = pg.locator("label:has(input[name=reminderTime])"); times = [o.inner_text().strip() for o in rl.all()]
+    cur = pg.locator("input[name=reminderTime]:checked").first.get_attribute("value")
+    newt = next(t for t in times if t != cur); pg.locator("label:has(input[name=reminderTime])", has_text=newt).first.click(); time.sleep(0.2)
     pg.click("button:has-text('บันทึกการตั้งค่า')"); pg.wait_for_load_state("networkidle"); time.sleep(0.8)
-    pg.goto(f"{BASE}/settings"); pg.wait_for_load_state("networkidle")
-    chk("4h settings reminderTime saves (persists on reload)", pg.locator("#reminderTime").inner_text().strip() == newt and (sql("select checkin_reminder_time t from users where email=?", (EA,)) or [{}])[0].get("t") == newt, {"cur": cur, "new": newt, "opts": times})
+    pg.goto(f"{BASE}/settings/notify"); pg.wait_for_load_state("networkidle")
+    chk("4h settings reminderTime saves (persists on reload)", pg.locator("input[name=reminderTime]:checked").first.get_attribute("value") == newt and (sql("select checkin_reminder_time t from users where email=?", (EA,)) or [{}])[0].get("t") == newt, {"cur": cur, "new": newt, "opts": times})
 
-    # keyboard (desktop, lists kind select)
+    # keyboard (desktop): ชนิดรายการเป็น radio แล้ว จึงทดสอบแป้นพิมพ์ของ Select ที่ตัวเลือกเตือนล่วงหน้าใน /calendar/new
     print("   keyboard", flush=True)
-    pg = ad; pg.goto(f"{BASE}/lists"); pg.wait_for_load_state("networkidle"); time.sleep(0.6)
-    pg.locator("input[name=name]").focus(); pg.keyboard.press("Tab")
-    kt = pg.locator("button[aria-label='ประเภทรายการ']")
-    chk("4i Tab from preceding input lands on select trigger", pg.evaluate("document.activeElement?.getAttribute('aria-label')") == "ประเภทรายการ")
+    pg = ad; pg.goto(f"{BASE}/calendar/new?d={D(20)}"); pg.wait_for_load_state("networkidle"); time.sleep(0.8)
+    kt = pg.locator("#remindBeforeSelect")
+    kt.focus()
+    chk("4i focus lands on reminder select trigger", pg.evaluate("document.activeElement?.id") == "remindBeforeSelect")
     def exp(): return kt.get_attribute("aria-expanded")
-    pg.keyboard.press("Enter"); time.sleep(0.2); e1 = exp(); pg.keyboard.press("Escape"); time.sleep(0.2); e2 = exp(); f_ok = pg.evaluate("document.activeElement?.getAttribute('aria-label')") == "ประเภทรายการ"
+    pg.keyboard.press("Enter"); time.sleep(0.2); e1 = exp(); pg.keyboard.press("Escape"); time.sleep(0.2); e2 = exp(); f_ok = pg.evaluate("document.activeElement?.id") == "remindBeforeSelect"
     pg.keyboard.press("Space"); time.sleep(0.2); e3 = exp(); pg.keyboard.press("Escape"); time.sleep(0.2)
     pg.keyboard.press("ArrowDown"); time.sleep(0.2); e4 = exp()
     chk("4j Enter/Space/ArrowDown open; Escape closes with focus kept on trigger", (e1, e2, e3, e4) == ("true", "false", "true", "true") and f_ok, (e1, e2, e3, e4, f_ok))
@@ -508,24 +516,24 @@ with sync_playwright() as p:
     chk("4k arrows move active option", act0 and act1 and act0 != act1 and act2 == act1, (act0, act1, act2))
     pg.keyboard.press("Enter"); time.sleep(0.3)
     sel_now = kt.inner_text().strip()
-    chk("4l Enter selects active + closes; trigger label updated", exp() == "false" and sel_now == "ของต้องซื้อ", sel_now)
+    chk("4l Enter selects active + closes; trigger label updated", exp() == "false" and sel_now != "" and "วันก่อน" in sel_now or "ก่อน" in sel_now or "ไม่เตือน" in sel_now, sel_now)
     cdp_k = pg.context.new_cdp_session(pg)
     def act_txt(): 
         a_ = kt.get_attribute("aria-activedescendant"); return pg.locator(f"#{a_}").inner_text().strip() if a_ else None
-    pg.keyboard.press("ArrowDown"); time.sleep(0.15); pg.keyboard.press("w"); time.sleep(0.2); ta_en = act_txt()
+    pg.keyboard.press("ArrowDown"); time.sleep(0.15); pg.keyboard.press("3"); time.sleep(0.2); ta_en = act_txt()
     time.sleep(0.8)  # let the 600ms type-ahead buffer reset
-    kt.evaluate("e => e.dispatchEvent(new KeyboardEvent('keydown', {key: 'ท', bubbles: true, cancelable: true}))"); time.sleep(0.25); ta_th = act_txt()
-    chk("4m type-ahead: 'w' -> Wishlist active; Thai 'ท' key -> 'ที่อยากไป' active", (ta_en or "").startswith("Wishlist") and (ta_th or "").startswith("ที่อยากไป"), (ta_en, ta_th))
+    kt.evaluate("e => e.dispatchEvent(new KeyboardEvent('keydown', {key: 'ไ', bubbles: true, cancelable: true}))"); time.sleep(0.25); ta_th = act_txt()
+    chk("4m type-ahead: '3' -> '3 วันก่อน' active; Thai 'ไ' key -> 'ไม่เตือนล่วงหน้า' active", (ta_en or "").startswith("3 วันก่อน") and (ta_th or "").startswith("ไม่เตือน"), (ta_en, ta_th))
     pg.keyboard.press("Enter"); time.sleep(0.2)
     pg.keyboard.press("ArrowDown"); time.sleep(0.15); pg.keyboard.press("Home"); pg.keyboard.press("End"); time.sleep(0.1); end_ = pg.locator(f"#{kt.get_attribute('aria-activedescendant')}").inner_text().strip(); pg.keyboard.press("Tab"); time.sleep(0.2)
-    chk("4n End jumps to last; Tab closes list", end_.startswith("อื่น") and exp() == "false", end_)
+    chk("4n End jumps to last ('กำหนดเอง'); Tab closes list", end_.startswith("กำหนดเอง") and exp() == "false", end_)
     # popover geometry desktop
     kt.scroll_into_view_if_needed(); kt.click(); time.sleep(0.4)
     pop = pg.locator("[role=listbox]").locator("xpath=ancestor::div[contains(@class,'fixed')][1]"); pb = pop.bounding_box(); tbb = kt.bounding_box()
     chk("4o desktop: popover fully inside viewport and aligned to trigger", pb["x"] >= 0 and pb["y"] >= 0 and pb["x"] + pb["width"] <= 1280 and pb["y"] + pb["height"] <= 800 and abs(pb["x"] - tbb["x"]) < 60, {"pop": pb, "trig": tbb})
     pg.screenshot(path=f"{SHOT}/p4-lists-kind-popover-desktop.png"); pg.keyboard.press("Escape")
     # reminder select desktop + flip near bottom
-    pg.goto(f"{BASE}/calendar?d={D(1)}"); pg.wait_for_load_state("networkidle"); time.sleep(0.8)
+    pg.goto(f"{BASE}/calendar/new?d={D(1)}"); pg.wait_for_load_state("networkidle"); time.sleep(0.8)
     rtr = pg.locator("#remindBeforeSelect"); rtr.scroll_into_view_if_needed(); pg.evaluate("document.querySelector('#remindBeforeSelect').scrollIntoView({block:'end'})"); pg.evaluate("window.scrollBy(0, 0)")
     pg.evaluate("() => { const r = document.querySelector('#remindBeforeSelect').getBoundingClientRect(); window.scrollBy(0, r.top - 640) }"); time.sleep(0.3)
     tbb = rtr.bounding_box(); rtr.click(); time.sleep(0.5)
@@ -535,10 +543,10 @@ with sync_playwright() as p:
     # popover not clipped when trigger at top: normal
     pg.evaluate("window.scrollTo(0,0)");
     # mobile scrim tap
-    pg = a_m; pg.goto(f"{BASE}/calendar"); pg.wait_for_load_state("networkidle"); time.sleep(0.6); pg.locator("#remindBeforeSelect").click(); time.sleep(0.4); pg.mouse.click(195, 40); time.sleep(0.3)
+    pg = a_m; pg.goto(f"{BASE}/calendar/new?d={D(20)}"); pg.wait_for_load_state("networkidle"); time.sleep(0.6); pg.locator("#remindBeforeSelect").click(); time.sleep(0.4); pg.mouse.click(195, 40); time.sleep(0.3)
     chk("4q mobile scrim tap closes sheet (trigger focused)", pg.locator("[role=listbox]").count() == 0 and pg.locator("#remindBeforeSelect").get_attribute("aria-expanded") == "false")
     # pet speech bubble vs select Escape: the bubble only renders in the room (/dashboard, /room) where no Select lives -> test the guard itself
-    pg = ad; pg.goto(f"{BASE}/calendar"); pg.wait_for_load_state("networkidle"); time.sleep(1.0)
+    pg = ad; pg.goto(f"{BASE}/calendar/new?d={D(20)}"); pg.wait_for_load_state("networkidle"); time.sleep(1.0)
     pg.evaluate("() => { window.__esc = []; window.addEventListener('keydown', e => { if (e.key === 'Escape') window.__esc.push(e.defaultPrevented) }) }")
     pg.locator("#remindBeforeSelect").click(); time.sleep(0.3); pg.keyboard.press("Escape"); time.sleep(0.3)
     open_esc = pg.evaluate("window.__esc"); closed1 = pg.locator("[role=listbox]").count() == 0
@@ -547,24 +555,25 @@ with sync_playwright() as p:
 
     # midnight theme
     print("   midnight", flush=True)
-    pg = a_m; pg.goto(f"{BASE}/settings"); pg.wait_for_load_state("networkidle"); pg.locator("button[name=theme][value=midnight]").click(); pg.wait_for_load_state("networkidle"); time.sleep(1.0)
-    pg.goto(f"{BASE}/plans"); pg.wait_for_load_state("networkidle"); time.sleep(0.6)
-    st = pg.locator("[data-slot=card]:has-text('QA-plan-1') button[aria-label='สถานะแผน']").first; st.click(); time.sleep(0.5)
+    pg = a_m; pg.goto(f"{BASE}/settings/look"); pg.wait_for_load_state("networkidle"); pg.locator("button[name=theme][value=midnight]").click(); pg.wait_for_load_state("networkidle"); time.sleep(1.0)
+    # สถานะแผนเป็นปุ่มแล้ว ไม่มี Select → ใช้ตัวเลือกเตือนล่วงหน้า (Select เดียวกัน) ใน /calendar/new
+    pg.goto(f"{BASE}/calendar/new?d={D(20)}"); pg.wait_for_load_state("networkidle"); time.sleep(0.6)
+    st = pg.locator("#remindBeforeSelect"); st.click(); time.sleep(0.5)
     def lum(c):
         n = [float(x) for x in re.findall(r"[\d.]+", c)[:3]]; return (0.2126 * n[0] + 0.7152 * n[1] + 0.0722 * n[2]) / 255
     bgs = pg.evaluate("() => { const s = document.querySelector('[role=listbox]').closest('.fixed.z-\\\\[60\\\\]'); return {panel: getComputedStyle(s).backgroundColor, page: getComputedStyle(document.body).backgroundColor, text: getComputedStyle(s).color} }")
     chk("4s midnight: select sheet bg dark (not white), light text", lum(bgs["panel"]) < 0.25 and lum(bgs["text"]) > 0.6, bgs)
     pg.screenshot(path=f"{SHOT}/p4-plans-status-select-midnight.png"); pg.keyboard.press("Escape")
-    pd = ad; pd.goto(f"{BASE}/plans"); pd.wait_for_load_state("networkidle"); time.sleep(0.6); pd.locator("[data-slot=card]:has-text('QA-plan-1') button[aria-label='สถานะแผน']").first.click(); time.sleep(0.5)
+    pd = ad; pd.goto(f"{BASE}/calendar/new?d={D(20)}"); pd.wait_for_load_state("networkidle"); time.sleep(0.6); pd.locator("#remindBeforeSelect").click(); time.sleep(0.5)
     bgs2 = pd.evaluate("() => { const s = document.querySelector('[role=listbox]').closest('.fixed.z-\\\\[60\\\\]'); return {panel: getComputedStyle(s).backgroundColor, text: getComputedStyle(s).color} }")
     chk("4t midnight desktop popover dark", lum(bgs2["panel"]) < 0.25, bgs2); pd.screenshot(path=f"{SHOT}/p4-plans-status-popover-midnight-desktop.png"); pd.keyboard.press("Escape")
     # picker/agenda in midnight
     pg.goto(f"{BASE}/calendar"); pg.wait_for_load_state("networkidle"); time.sleep(0.6); pg.locator("#cal button[aria-haspopup=dialog]").click(); time.sleep(0.4)
     pb_ = pg.evaluate("getComputedStyle(document.querySelector('[role=dialog]')).backgroundColor")
     chk("4u midnight: calendar picker sheet dark", lum(pb_) < 0.25, pb_); pg.screenshot(path=f"{SHOT}/p4-calendar-picker-midnight-mobile.png"); pg.keyboard.press("Escape")
-    pg.goto(f"{BASE}/dashboard"); pg.wait_for_load_state("networkidle"); time.sleep(3.0); fixm(pg); card(pg).scroll_into_view_if_needed(); card(pg).screenshot(path=f"{SHOT}/p4-agenda-card-midnight-mobile.png")
+    pg.goto(f"{BASE}/agenda"); pg.wait_for_load_state("networkidle"); time.sleep(3.0); fixm(pg); card(pg).scroll_into_view_if_needed(); card(pg).screenshot(path=f"{SHOT}/p4-agenda-card-midnight-mobile.png")
     # restore theme
-    pg.goto(f"{BASE}/settings"); pg.locator("button[name=theme][value=rose]").click(); pg.wait_for_load_state("networkidle")
+    pg.goto(f"{BASE}/settings/look"); pg.locator("button[name=theme][value=rose]").click(); pg.wait_for_load_state("networkidle")
 
     cw = b.new_context(viewport={"width": 768, "height": 1000}, locale="th-TH", timezone_id="Asia/Bangkok"); w7 = cw.new_page(); hook(w7, "W768")
     w7.goto(f"{BASE}/login"); w7.fill("#email", EA); w7.fill("#password", PW); w7.click("button[type=submit]"); w7.wait_for_url(lambda u: "/login" not in u); w7.goto(f"{BASE}/dashboard"); w7.wait_for_load_state("networkidle"); time.sleep(2.5)

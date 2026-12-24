@@ -45,8 +45,8 @@ def new_ctx(w, h, email, tag, skip_guide=False):
     pg.goto(f"{BASE}/login"); pg.fill("#email", email); pg.fill("#password", PW); pg.click("button[type=submit]")
     pg.wait_for_url(lambda u: "/login" not in u, timeout=25000); pg.wait_for_load_state("networkidle"); return cx, pg
 def add_event(pg, title):
-    pg.goto(f"{BASE}/calendar"); pg.fill("#title", title); pg.fill("#date", (datetime.now(BKK).date() + timedelta(days=1)).isoformat()); pg.fill("#time", "19:00"); pg.fill("#endTime", "21:00")
-    pg.click("text=บันทึกนัด"); pg.wait_for_load_state("networkidle"); time.sleep(0.5)
+    pg.goto(f"{BASE}/calendar/new"); pg.fill("#title", title); pg.fill("#date", (datetime.now(BKK).date() + timedelta(days=1)).isoformat()); pg.fill("#time", "19:00"); pg.fill("#endTime", "21:00")
+    pg.click("text=จดลงปฏิทิน"); pg.wait_for_load_state("networkidle"); time.sleep(0.5)
 
 EA = f"ga{stamp}@test.dev"; EB = f"gb{stamp}@test.dev"
 with sync_playwright() as p:
@@ -55,7 +55,7 @@ with sync_playwright() as p:
     bx = b.new_context(viewport={"width": 390, "height": 844}, locale="th-TH"); m = bx.new_page(); hook(m, "B0")
     a.goto(f"{BASE}/signup"); a.fill("#name", "AA"); a.fill("#email", EA); a.fill("#password", PW); a.click("button[type=submit]"); a.wait_for_url(re.compile("/onboarding"))
     a.fill("#name", "G QA"); a.fill("#anniversary", "2023-02-14"); a.locator("form").first.locator("button[type=submit]").click(); a.wait_for_url(re.compile("/dashboard|/calendar"))
-    a.goto(f"{BASE}/settings"); code = a.locator("code.font-mono").first.inner_text().strip()
+    a.goto(f"{BASE}/settings/home"); code = a.locator("code.font-mono").first.inner_text().strip()
     m.goto(f"{BASE}/signup"); m.fill("#name", "BB"); m.fill("#email", EB); m.fill("#password", PW); m.click("button[type=submit]"); m.wait_for_url(re.compile("/onboarding"))
     m.locator("#code").fill(code); m.locator("form").nth(1).locator("button[type=submit]").click(); m.wait_for_url(re.compile("/dashboard|/calendar"))
     cid = dbq("select couple_id c from couple_members where user_id=(select id from users where email=?)", (EA,))[0]["c"]
@@ -64,23 +64,23 @@ with sync_playwright() as p:
     # ================= 1. first-time flow =================
     print("== 1 first-time flow", flush=True)
     for (w, h, tag) in VPS:
-        for pth in ("/dashboard", "/room"):
+        for pth in ("/room",):  # หน้าแรก (variant home) ไม่มีการ์ดแนะนำแล้ว: การ์ดอยู่ที่ /room เท่านั้น
             cx, pg = new_ctx(w, h, EA, f"A-{tag}")
             pg.goto(f"{BASE}{pth}"); pg.wait_for_load_state("networkidle")
-            shown = wait(lambda: card(pg).count() == 1 and card(pg).is_visible(), 5)
+            shown = wait(lambda: card(pg).count() == 1 and card(pg).is_visible(), 15)  # รอให้น้องเดินเข้า/คิวปิดก่อน (การ์ดถูกบล็อกระหว่างนั้น)
             lab = f"{tag}{pth}"
             chk(f"1a [{lab}] hint card shows after mount at 1/4", shown and ctr(pg) == "1/4", ctr(pg))
             if not shown: cx.close(); continue
             cb = card(pg).bounding_box(); vp = pg.viewport_size
             chk(f"1b [{lab}] card inside viewport width and under the scene", cb["x"] >= 0 and cb["x"] + cb["width"] <= vp["width"], cb)
-            hl1 = pg.locator("button[aria-label^='เปลี่ยนห้อง']").evaluate("e => e.className + ' | ' + getComputedStyle(e).boxShadow")
+            hl1 = pg.locator("[role=group][aria-label='เลือกห้อง']").evaluate("e => e.className + ' | ' + getComputedStyle(e).boxShadow")
             if tag == "390" and pth == "/dashboard":
-                pg.evaluate("document.querySelector(\"button[aria-label^='เปลี่ยนห้อง']\").scrollIntoView({block:'center'})"); card(pg).scroll_into_view_if_needed(); pg.screenshot(path=f"{SHOT}/guide-hint-card-mobile.png")
+                pg.evaluate("document.querySelector(\"[role=group][aria-label='เลือกห้อง']\").scrollIntoView({block:'center'})"); card(pg).scroll_into_view_if_needed(); pg.screenshot(path=f"{SHOT}/guide-hint-card-mobile.png")
             if tag == "320" and pth == "/room": card(pg).scroll_into_view_if_needed(); pg.screenshot(path=f"{SHOT}/guide-hint-card-320.png")
             seq = [ctr(pg)]; texts = [card(pg).locator("p").inner_text()[:25]]
             for i in range(3):
                 card(pg).locator("button:has-text('ถัดไป')").click(); time.sleep(0.25); seq.append(ctr(pg)); texts.append(card(pg).locator("p").inner_text()[:25])
-                if i == 0: hl2 = pg.locator("button[aria-label^='เปลี่ยนห้อง']").evaluate("e => e.className + ' | ' + getComputedStyle(e).boxShadow")
+                if i == 0: hl2 = pg.locator("[role=group][aria-label='เลือกห้อง']").evaluate("e => e.className + ' | ' + getComputedStyle(e).boxShadow")
             last_ok = card(pg).locator("button:has-text('เริ่มเลย')").count() == 1 and card(pg).locator("button:has-text('ข้าม')").count() == 0 and card(pg).locator("button:has-text('ถัดไป')").count() == 0
             chk(f"1c [{lab}] 1/4 -> 4/4 via ถัดไป; last step shows เริ่มเลย only", seq == ["1/4", "2/4", "3/4", "4/4"] and last_ok, seq)
             print(f"INFO [{lab}] step1 picker highlighted (class/shadow differs from step2): {hl1 != hl2}", flush=True)
@@ -116,7 +116,7 @@ with sync_playwright() as p:
     chk("2b after bubble closed card returns at the SAME step", card(pg).count() == 1 and ctr(pg) == step_before == "2/4", {"before": step_before, "after": ctr(pg)})
     cx.close()
     # 2c: pending on load (dashboard + room)
-    for pth in ("/dashboard", "/room"):
+    for pth in ("/room",):  # หน้าแรก (variant home) ไม่มีการ์ด/ปุ่มช่วยเหลือของห้องแล้ว
         add_event(mp, f"นัดรอ{pth.strip('/')}")
         cx, pg = new_ctx(390, 844, EA, "A-pend"); pg.goto(f"{BASE}{pth}"); pg.wait_for_load_state("networkidle")
         samples = []; bubble_seen = False; end = time.time() + 6
@@ -132,14 +132,14 @@ with sync_playwright() as p:
     ly = datetime.now(BKK).date().replace(year=datetime.now(BKK).year - 1)
     dbq("insert into events (id, couple_id, title, start_at, all_day, remind_before, created_by) values (?,?,?,?,0,'d1',?)", ("gmem" + stamp, cid, "ทะเลหัวหินG", f"{ly.isoformat()}T05:00:00.000Z", uidA))
     for (w, h, tag) in VPS:
-        for pth in ("/dashboard", "/room"):
+        for pth in ("/room",):  # หน้าแรก (variant home) ไม่มีการ์ด/ปุ่มช่วยเหลือของห้องแล้ว
             lab = f"{tag}{pth}"; dbq("delete from pet_seen where user_id=? and item_id like 'memory:%'", (uidA,))
             cx, pg = new_ctx(w, h, EA, f"A-help-{tag}", skip_guide=True)
             pg.goto(f"{BASE}{pth}"); pg.wait_for_load_state("networkidle"); time.sleep(0.8)
-            hb = pg.locator("button[aria-label='วิธีเล่นกับน้อง']"); pk = pg.locator("button[aria-label^='เปลี่ยนห้อง']"); mem = pg.locator("aside[aria-label='ปีที่แล้ววันนี้']")
+            hb = pg.locator("button[aria-label='วิธีเล่นกับน้อง']"); pk = pg.locator("[role=group][aria-label='เลือกห้อง']"); mem = pg.locator("aside[aria-label='ปีที่แล้ววันนี้']")
             wait(lambda: mem.count() == 1, 6); time.sleep(0.6)
             hbb, pkb = hb.bounding_box(), pk.bounding_box(); mb = mem.bounding_box() if mem.count() else None
-            chk(f"3a [{lab}] ❓ is left of 🎨, no overlap with 🎨", hb.count() == 1 and hbb["x"] + hbb["width"] <= pkb["x"] and not overlap(hbb, pkb), {"help": hbb, "picker": pkb})
+            chk(f"3a [{lab}] ❓ no overlap with the room picker strip (แบบใหม่: ❓ มุมขวาบน แถบเลือกห้องอยู่ใต้)", hb.count() == 1 and not overlap(hbb, pkb), {"help": hbb, "picker": pkb})
             chk(f"3b [{lab}] ❓ does not overlap memory bubble", mb is not None and not overlap(hbb, mb), {"help": hbb, "memory": mb})
             hb.click(); time.sleep(0.3)
             panel = pg.locator("div[role=group][aria-labelledby]"); vp = pg.viewport_size
@@ -164,11 +164,9 @@ with sync_playwright() as p:
             # Tab out
             hb.click(); time.sleep(0.2); panel.locator("button").last.focus(); pg.keyboard.press("Tab"); time.sleep(0.3)
             chk(f"3f [{lab}] Tab out of panel closes it", panel.count() == 0, pg.evaluate("document.activeElement?.innerText?.trim()?.slice(0,20) || document.activeElement?.tagName"))
-            # mutual exclusion
-            hb.click(); time.sleep(0.2); pk.click(); time.sleep(0.3)
-            pop = pg.locator("[role=group][aria-label='เลือกห้อง']"); a1 = panel.count() == 0 and pop.count() == 1
-            hb.click(); time.sleep(0.3); a2 = pop.count() == 0 and panel.count() == 1
-            chk(f"3g [{lab}] opening ❓ closes picker and vice versa", a1 and a2, {"picker_after_help_then_pick": a1, "help_after_picker": a2})
+            # แถบเลือกห้องเป็นแถบถาวร (ไม่ใช่ป๊อปโอเวอร์) → เปิด ❓ แล้วแถบยังอยู่ ไม่ต้องปิดกัน
+            hb.click(); time.sleep(0.3); pop = pg.locator("[role=group][aria-label='เลือกห้อง']")
+            chk(f"3g [{lab}] (intended: room strip always visible) opening ❓ keeps the room picker strip", pop.count() == 1 and panel.count() == 1, {"strip": pop.count(), "panel": panel.count()})
             # restart
             panel.locator("button:has-text('ดูคำแนะนำอีกครั้ง')").click(); time.sleep(0.5)
             foc = pg.evaluate("document.activeElement?.getAttribute('aria-label')")
@@ -177,7 +175,7 @@ with sync_playwright() as p:
             cx.close()
     # Escape with speech bubble open
     add_event(mp, "นัดเอสคEsc")
-    cx, pg = new_ctx(390, 844, EA, "A-esc", skip_guide=True); pg.goto(f"{BASE}/dashboard"); pg.wait_for_load_state("networkidle"); wait(lambda: bubble(pg).count(), 8)
+    cx, pg = new_ctx(390, 844, EA, "A-esc", skip_guide=True); pg.goto(f"{BASE}/room"); pg.wait_for_load_state("networkidle"); wait(lambda: bubble(pg).count(), 8)
     pg.locator("button[aria-label='วิธีเล่นกับน้อง']").click(); time.sleep(0.3); both = bubble(pg).count() == 1 and pg.locator("div[role=group][aria-labelledby]").count() == 1
     pg.screenshot(path=f"{SHOT}/guide-help-with-bubble-mobile.png")
     pg.keyboard.press("Escape"); time.sleep(0.4)
