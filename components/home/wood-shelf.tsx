@@ -1,4 +1,4 @@
-/** ชั้นไม้ติดผนัง วางใต้ของที่ตั้งอยู่ (โหลดาว) */
+/** ชั้นไม้ติดผนัง วางใต้ของที่ตั้งอยู่ (โหลเหรียญ) */
 export function WoodShelf() {
   return (
     <span aria-hidden className="-mt-px block">

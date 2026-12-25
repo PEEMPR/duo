@@ -225,6 +225,20 @@ export async function toggleMilestoneAction(f: FormData) {
   revalidatePath("/plans");
 }
 
+export async function updateMilestoneAction(f: FormData) {
+  const { actor } = await requireActor();
+  const title = str(f, "title");
+  // อีกคนลบไปก่อนแล้ว: ไม่ต้องขึ้น error หน้าโหลดใหม่จะไม่มีขั้นตอนนี้เอง
+  if (title) await core.renameMilestone(db(), actor, str(f, "id"), title);
+  revalidatePath("/", "layout");
+}
+
+export async function deleteMilestoneAction(f: FormData) {
+  const { actor } = await requireActor();
+  await core.deleteMilestone(db(), actor, str(f, "id"));
+  revalidatePath("/", "layout");
+}
+
 /* ── Notes ── */
 
 export async function saveNoteAction(f: FormData) {

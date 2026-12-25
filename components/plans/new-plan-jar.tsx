@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { PlanJar } from "@/components/home/plan-jar";
 import { WoodShelf } from "@/components/home/wood-shelf";
 
-/** โหลเปล่าบนชั้น: ดาวเส้นเพิ่มตามจำนวนบรรทัดในช่อง name="milestones" ของฟอร์มที่ครอบอยู่ */
+/** โหลเปล่าบนชั้น: เหรียญเส้นเพิ่มตามจำนวนบรรทัดในช่อง name="milestones" ของฟอร์มที่ครอบอยู่ */
 export function NewPlanJar() {
   const ref = useRef<HTMLDivElement>(null);
   const [steps, setSteps] = useState(0);
@@ -31,9 +31,9 @@ export function NewPlanJar() {
   return (
     <div ref={ref}>
       <div className="flex items-end gap-4 px-4">
-        <PlanJar done={0} total={steps} ghost className="w-24 [&_path]:[stroke-dasharray:2_2]" />
+        <PlanJar done={0} total={steps} ghost className="w-24 [&_circle]:[stroke-dasharray:2_2]" />
         <p aria-live="polite" className="white-paper mb-5 min-w-0 rounded-xl bg-card px-3 py-2 text-sm break-words text-card-foreground">
-          {steps ? `${steps} ขั้น ได้ ${steps} ดาวเลย` : "เพิ่มขั้นตอน แล้วเก็บดาวกัน"}
+          {steps ? `${steps} ขั้น ได้ ${steps} เหรียญเลย` : "เพิ่มขั้นตอน แล้วเก็บเหรียญกัน"}
         </p>
       </div>
       <WoodShelf />

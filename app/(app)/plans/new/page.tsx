@@ -23,7 +23,7 @@ export default async function NewPlanPage() {
           </SubmitButton>
         }
       >
-        <PageHeader back={{ href: "/plans", label: "กลับหน้าแผน" }} title="แผนใหม่" description="เริ่มจากโหลเปล่า แล้วค่อยเก็บดาว" />
+        <PageHeader back={{ href: "/plans", label: "กลับหน้าแผน" }} title="แผนใหม่" description="เริ่มจากโหลเปล่า แล้วค่อยเก็บเหรียญ" />
         <div className="flex flex-col gap-5">
           <NewPlanJar />
           <div className="flex flex-col gap-3 bg-card p-4 text-card-foreground shadow-paper">

@@ -6,6 +6,7 @@ import { PlanJar } from "@/components/home/plan-jar";
 import { TaskButton } from "@/components/home/task-button";
 import { WoodShelf } from "@/components/home/wood-shelf";
 import { PageHeader } from "@/components/page-header";
+import { EditStep } from "@/components/plans/edit-step";
 import { STATUS } from "@/components/plans/status";
 import { StatusButtons } from "@/components/plans/status-buttons";
 import { RoomPage } from "@/components/room-page";
@@ -41,7 +42,7 @@ export default async function PlansPage({ searchParams }: { searchParams: Promis
       {/* ปุ่มลบอยู่นอก PageHeader ไม่ให้ตกบรรทัดที่จอแคบ */}
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <PageHeader back={{ href: "/dashboard", label: "กลับหน้าแรก" }} title="แผนของเรา" description="ทำสำเร็จหนึ่งขั้น ได้ดาวหนึ่งดวง" />
+          <PageHeader back={{ href: "/dashboard", label: "กลับหน้าแรก" }} title="แผนของเรา" description="ทำเสร็จหนึ่งขั้น ได้หนึ่งเหรียญ" />
         </div>
         {plan && <ConfirmDelete key={plan.id} action={deletePlanAction} id={plan.id} label="ลบแผน" title={`ลบแผน "${plan.title}" ไหม`} />}
       </div>
@@ -89,7 +90,7 @@ function SelectedPlan({ plan, today }: { plan: Plan; today: string }) {
           <h2 className="line-clamp-3 text-xl leading-snug font-bold break-words">{plan.title}</h2>
           {plan.targetDate && <p className="mt-1">เป้าหมาย {formatDateTh(plan.targetDate, { day: "numeric", month: "short", year: "numeric" })}</p>}
           {left !== null && <p>{left > 0 ? `อีก ${left} วัน` : left === 0 ? "วันนี้" : `เลยมา ${-left} วัน`}</p>}
-          <p className="mt-2 font-bold">{total ? `ได้ดาว ${done} จาก ${total} ดวง` : "ยังไม่มีขั้นตอน"}</p>
+          <p className="mt-2 font-bold">{total ? `ได้ ${done} จาก ${total} เหรียญ` : "ยังไม่มีขั้นตอน"}</p>
           <p>{STATUS[plan.status]}</p>
         </div>
       </div>
@@ -101,12 +102,13 @@ function SelectedPlan({ plan, today }: { plan: Plan; today: string }) {
           // ชื่อขั้นตอนยาวให้เห็นครบ ไม่ตัดท้าย
           <ul aria-label="ขั้นตอน" className="[&_.line-clamp-2]:line-clamp-none">
             {plan.milestones.map((m) => (
-              <li key={m.id}>
-                <form action={toggleMilestoneAction}>
+              <li key={m.id} className="flex items-center gap-1">
+                <form action={toggleMilestoneAction} className="min-w-0 flex-1">
                   <input type="hidden" name="id" value={m.id} />
                   <input type="hidden" name="done" value={m.done ? "0" : "1"} />
                   <TaskButton text={m.title} done={m.done} sub={m.dueDate ? formatDateTh(m.dueDate) : undefined} />
                 </form>
+                <EditStep id={m.id} title={m.title} />
               </li>
             ))}
           </ul>

@@ -167,7 +167,7 @@ function TaskNote({ items }: { items: Summary["openItems"] }) {
   );
 }
 
-/** ชั้นไม้: โหลดาวของแผนที่กำลังทำ + กระดาษบันทึกล่าสุด */
+/** ชั้นไม้: โหลเหรียญของแผนที่กำลังทำ + กระดาษบันทึกล่าสุด */
 function Shelf({ plan, note }: { plan?: Summary["activePlans"][number]; note?: Summary["recentNotes"][number] }) {
   const total = plan?.milestones.length ?? 0;
   const done = plan?.milestones.filter((m) => m.done).length ?? 0;

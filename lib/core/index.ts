@@ -437,6 +437,18 @@ export async function setMilestoneDone(db: DB, a: Actor, id: string, done: boole
   if (done && before && !before.done) await recordActivityOnce(db, a, "milestone", { refId: id });
 }
 
+/** แก้ชื่อขั้นตอน · false = ไม่พบ (ถูกลบไปแล้ว หรือไม่ใช่ของคู่นี้) */
+export async function renameMilestone(db: DB, a: Actor, id: string, title: string) {
+  const t = title.trim().slice(0, 200);
+  if (!t) throw new Error("ต้องมีชื่อขั้นตอน");
+  const res = await db.update(milestones).set({ title: t }).where(and(eq(milestones.id, id), eq(milestones.coupleId, a.coupleId))).returning({ id: milestones.id });
+  return res.length > 0;
+}
+
+export async function deleteMilestone(db: DB, a: Actor, id: string) {
+  await db.delete(milestones).where(and(eq(milestones.id, id), eq(milestones.coupleId, a.coupleId)));
+}
+
 /* ───────────── Notes ───────────── */
 
 const visibleNotes = (a: Actor) => and(eq(notes.coupleId, a.coupleId), or(eq(notes.visibility, "shared"), eq(notes.authorId, a.userId)));
