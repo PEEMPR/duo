@@ -396,7 +396,7 @@ export async function getPlans(db: DB, a: Actor) {
 
 export async function createPlan(db: DB, a: Actor, input: { title: string; description?: string | null; targetDate?: string | null; status?: (typeof PLAN_STATUS)[number]; milestones?: string[] }) {
   const id = newId();
-  await db.insert(plans).values({
+  const plan = db.insert(plans).values({
     id,
     coupleId: a.coupleId,
     title: input.title.trim().slice(0, 200),
@@ -405,8 +405,13 @@ export async function createPlan(db: DB, a: Actor, input: { title: string; descr
     status: input.status ?? "planning",
     createdBy: a.userId,
   });
-  const titles = (input.milestones ?? []).map((t) => t.trim()).filter(Boolean);
-  if (titles.length) await db.insert(milestones).values(titles.map((title) => ({ id: newId(), planId: id, coupleId: a.coupleId, title })));
+  const rows = (input.milestones ?? [])
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .map((title) => ({ id: newId(), planId: id, coupleId: a.coupleId, title }));
+  // D1 รับตัวแปรได้ 100 ตัวต่อคำสั่ง (ขั้นละ 5 ตัว) จึงแบ่งทีละ 20 ขั้น · batch = ถ้าพลาดก็ไม่เหลือแผนเปล่าค้างไว้
+  const steps = Array.from({ length: Math.ceil(rows.length / 20) }, (_, i) => db.insert(milestones).values(rows.slice(i * 20, i * 20 + 20)));
+  await db.batch([plan, ...steps]);
   return id;
 }
 
