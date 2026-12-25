@@ -16,7 +16,7 @@ export const NAV = [
   { href: "/settings", label: "ตั้งค่า", icon: Settings },
 ];
 
-/** ลิ้นชักเมนูในตู้ข้างซ้าย (จอใหญ่) · มือถือไม่มีแถบเมนู: เข้าแต่ละหน้าจากของในห้อง แล้วกลับด้วยปุ่มกลับบนหัวหน้าเพจ */
+/** ลิ้นชักเมนูในตู้ข้างซ้าย · จอใหญ่เห็นตลอด มือถือเปิดจากปุ่ม ☰ (components/mobile-menu.tsx) */
 export function SideNav() {
   const path = usePathname();
   return (

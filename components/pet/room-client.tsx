@@ -5,6 +5,7 @@ import { ChevronLeft } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { RoomId, RoomPet, RoomQueueItem, RoomState } from "@/lib/core/pet";
 import { getRoomStateAction, markSeenAction, setRoomAction } from "@/app/(app)/room/actions";
+import { MobileMenu } from "@/components/mobile-menu";
 import { useRoomSocket } from "@/lib/realtime/client";
 import { cn } from "@/lib/utils";
 import { ActionsBar } from "./actions-bar";
@@ -524,7 +525,8 @@ export function RoomClient({ initial, tz, variant = "room" }: { initial: RoomSta
     // data-room-home: layout ถอดระยะขอบของ <main> และซ่อนน้องมุมจอ
     <div data-room-home className="flex min-h-dvh justify-center overflow-x-clip" style={{ background: meta.wall, "--room-ink": meta.ink } as CSSProperties}>
       <div className="flex min-h-dvh w-full max-w-[480px] min-w-0 flex-col max-md:overflow-clip">
-        <header className="relative z-30 flex items-start gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] text-(--room-ink)">
+        <header className="relative z-30 flex items-start gap-2 px-4 md:gap-3 pt-[max(1rem,env(safe-area-inset-top))] text-(--room-ink)">
+          <MobileMenu className={cn(ROOM_PAPER, "shadow-paper-sm")} />
           <Link
             href="/dashboard"
             aria-label="กลับหน้าแรก"
@@ -533,7 +535,7 @@ export function RoomClient({ initial, tz, variant = "room" }: { initial: RoomSta
             <ChevronLeft className="size-5" aria-hidden />
           </Link>
           <div className="min-w-0 flex-1">
-            <h1 className="text-2xl leading-tight font-bold break-words">ห้องของน้อง</h1>
+            <h1 className="text-2xl leading-tight font-bold break-words max-[389px]:text-xl">ห้องของน้อง</h1>
             <p className="text-sm break-words">{meta.label}</p>
           </div>
           <RoomHelp open={helpOpen} onOpenChange={setHelpOpen} onRestart={guide.restart} />

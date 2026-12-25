@@ -6,6 +6,7 @@ import { PlanJar } from "@/components/home/plan-jar";
 import { WoodShelf } from "@/components/home/wood-shelf";
 import { TaskButton } from "@/components/home/task-button";
 import { skyAt, WindowView } from "@/components/home/window-view";
+import { MobileMenu } from "@/components/mobile-menu";
 import { moodLabel } from "@/components/mood";
 import { MoodFace } from "@/components/pet/pet-sprite";
 import { RoomClient } from "@/components/pet/room-client";
@@ -36,7 +37,8 @@ export default async function HomePage() {
     // data-room-home: layout ถอดระยะขอบของ <main> ให้ห้องเต็มจอ
     <div data-room-home className="flex min-h-dvh flex-col">
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-9 md:max-w-xl md:justify-center lg:max-w-4xl md:px-8 md:pt-8 xl:max-w-7xl">
-        <header className="flex items-center gap-2">
+        <header className="flex items-start gap-2 md:items-center">
+          <MobileMenu className="mr-1" />
           <div className="min-w-0 flex-1">
             <h1 className={cn("truncate text-2xl leading-tight font-bold", counting && "md:sr-only")}>{s.couple.name}</h1>
             {counting && <p className="text-sm md:text-2xl md:font-bold">อยู่ด้วยกันมา {together!.toLocaleString("th-TH")} วัน</p>}

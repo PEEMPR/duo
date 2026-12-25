@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
+import { MobileMenu } from "@/components/mobile-menu";
+import { cn } from "@/lib/utils";
 
 /** ปุ่มกลมกลับไปหน้าก่อน · label คืออ่านให้ screen reader */
 export function BackButton({ href, label }: { href: string; label: string }) {
@@ -16,7 +18,7 @@ export function BackButton({ href, label }: { href: string; label: string }) {
   );
 }
 
-/** หัวหน้าเพจ · back = ปุ่มกลมกลับไปหน้าก่อน (label คืออ่านให้ screen reader เช่น "กลับห้อง") */
+/** หัวหน้าเพจ · หน้าหลัก (กลับไปหน้าแรก) มีปุ่มเมนู ☰ บนมือถือ · back = ปุ่มกลมกลับไปหน้าก่อน (label คืออ่านให้ screen reader เช่น "กลับห้อง") */
 export function PageHeader({
   title,
   description,
@@ -30,12 +32,15 @@ export function PageHeader({
   level?: "h1" | "h2";
   children?: React.ReactNode;
 }) {
+  const main = back?.href === "/dashboard";
   return (
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-      <div className="flex min-w-0 items-center gap-3">
+    // หน้าหลักบนมือถือมีปุ่มเพิ่มหนึ่งปุ่ม: บีบช่องไฟ และย่อชื่อบนจอแคบ ให้ปุ่มขวายังอยู่แถวเดียวกัน
+    <div className={cn("mb-5 flex flex-wrap items-center justify-between gap-3", main && "max-md:items-start max-md:gap-x-2")}>
+      <div className={cn("flex min-w-0 items-center gap-3", main && "max-md:items-start max-md:gap-2")}>
+        {main && <MobileMenu />}
         {back && <BackButton href={back.href} label={back.label} />}
         <div className="min-w-0">
-          <Title className="text-2xl leading-tight font-bold">{title}</Title>
+          <Title className={cn("text-2xl leading-tight font-bold", main && "max-[389px]:text-xl")}>{title}</Title>
           {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
         </div>
       </div>

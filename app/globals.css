@@ -147,6 +147,20 @@
 /* ตัวหนังสือที่วางบนพื้นไม้โดยตรงใช้หมึกเข้มเสมอ */
 .on-floor { --edge: var(--floor-line); --muted-foreground: var(--floor-foreground); --destructive: var(--floor-foreground); color: var(--floor-foreground); }
 
+/* ตู้เมนูมือถือ (components/mobile-menu.tsx): เลื่อนเข้า/ออกจากซ้าย · เบราว์เซอร์เก่าเปิดปิดทันที */
+.nav-drawer { translate: -100% 0; transition: translate 0.25s ease-out, display 0.25s allow-discrete, overlay 0.25s allow-discrete; }
+.nav-drawer::backdrop { opacity: 0; transition: opacity 0.25s ease-out, display 0.25s allow-discrete, overlay 0.25s allow-discrete; }
+.nav-drawer[open] { translate: 0 0; }
+.nav-drawer[open]::backdrop { opacity: 1; }
+@starting-style {
+  .nav-drawer[open] { translate: -100% 0; }
+  .nav-drawer[open]::backdrop { opacity: 0; }
+}
+html:has(.nav-drawer[open]) { overflow: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .nav-drawer, .nav-drawer::backdrop { transition: none; }
+}
+
 /* pet room ───── ห้องของน้อง (components/pet/room-client.tsx, speech-queue.tsx) ───── */
 @keyframes pet-walk-in {
   from { transform: translateX(-130%); }

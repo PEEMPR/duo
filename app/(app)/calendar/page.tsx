@@ -97,7 +97,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       }
     >
       <PageHeader back={{ href: "/dashboard", label: "กลับหน้าแรก" }} title="ปฏิทินของเรา" description="แตะวันเพื่อดูนัด">
-        <Link href="/agenda" className="flex min-h-11 items-center rounded-full bg-card px-4 text-sm font-semibold text-card-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring">ดูทั้งหมด</Link>
+        <Link href="/agenda" className="flex min-h-11 items-center rounded-full bg-card px-3 md:px-4 text-sm font-semibold text-card-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring">ดูทั้งหมด</Link>
       </PageHeader>
       <div id="cal" className="grid scroll-mt-4 grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_340px]">
         <div className="-mt-3">
